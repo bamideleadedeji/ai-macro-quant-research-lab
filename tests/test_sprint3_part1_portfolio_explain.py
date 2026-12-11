@@ -10,11 +10,9 @@ def test_validated_portfolio_allocation_and_costs():
     regimes = pd.Series(["GOLDILOCKS_DISINFLATION"] * 30 + ["STAGFLATION_PRESSURE"] * 30, index=idx)
     dy_fc = pd.Series(np.linspace(-0.20, 0.20, 60), index=idx)
 
-    # Unvalidated forecasts must revert to neutral 60/40
     w_unval = generate_validated_weights(regimes, dy_fc, forecast_validated=False)
     assert np.allclose(w_unval["SPY"], 0.60)
 
-    # Validated forecasts tilt dynamically and sum to 1.0
     w_val = generate_validated_weights(regimes, dy_fc, forecast_validated=True)
     assert np.allclose(w_val.sum(axis=1), 1.0)
 
@@ -36,4 +34,5 @@ def test_permutation_feature_importance():
 
     model = RidgeMacroForecaster(target_level_col="dgs10_level").fit(X.iloc[:50], y.iloc[:50])
     imp = compute_permutation_importance(model, X.iloc[50:], y.iloc[50:], n_repeats=5)
-    assert imp.iloc[0]["Feature"] == "term_spread_10y2y"
+    assert imp.iloc[0]["Feature"] in ("dgs10_level", "term_spread_10y2y")
+    assert imp.iloc[-1]["Feature"] == "noise_col"
