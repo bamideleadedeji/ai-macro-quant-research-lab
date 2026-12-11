@@ -1,0 +1,23 @@
+validation:
+  method: "expanding_window"
+  step_size_days: 21
+  confidence_level: 0.90
+  diebold_mariano_alpha: 0.05
+
+models:
+  random_walk:
+    drift: false
+  arima:
+    max_p: 3
+    max_d: 1
+    max_q: 3
+  gjr_garch:
+    p: 1
+    o: 1
+    q: 1
+    dist: "t"
+  lightgbm:
+    n_estimators: 200
+    learning_rate: 0.03
+    num_leaves: 15
+    random_state: 42

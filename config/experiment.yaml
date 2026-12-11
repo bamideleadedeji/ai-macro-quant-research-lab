@@ -1,0 +1,8 @@
+experiment:
+  id: "EXP_001_DGS10_PIT_FOUNDATION"
+  name: "US 10Y Treasury Yield & Macro Regime Foundation"
+  random_seed: 42
+  as_of_date: "2026-12-11"
+  forecast_horizon_days: 21
+  min_training_observations: 252
+  enforce_strict_pit: true
