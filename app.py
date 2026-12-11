@@ -133,7 +133,7 @@ with t4:
     st.subheader("Out-of-Sample Permutation Feature Attribution")
     split = int(len(X_full.dropna()) * 0.7)
     valid_idx = y_future.dropna().index
-    ridge_m = RidgeMacroForecaster("dgs10_level").fit(X_full.loc[valid_idx[:split]], y_future.loc[valid_idx[:split]])
+    ridge_m = RidgeMacroForecaster(target_level_col="dgs10_level").fit(X_full.loc[valid_idx[:split]], y_future.loc[valid_idx[:split]])
     imp_df = compute_permutation_importance(ridge_m, X_full.loc[valid_idx[split:]], y_future.loc[valid_idx[split:]], n_repeats=5)
     st.plotly_chart(px.bar(imp_df, x="RMSE_Increase", y="Feature", orientation="h", title="Feature Importance (OOS RMSE Increase When Shuffled)"), use_container_width=True)
 
