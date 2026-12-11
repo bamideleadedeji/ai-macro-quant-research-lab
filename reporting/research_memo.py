@@ -7,7 +7,6 @@ def generate_institutional_research_memo(
     portfolio_summary: dict,
     governance_df: pd.DataFrame,
 ) -> str:
-    """Generates a publication-ready institutional quantitative research memorandum."""
     best_row = leaderboard_df.sort_values("RMSE").iloc[0]
     strat = portfolio_summary.get("strategy", {})
     bench = portfolio_summary.get("benchmark_60_40", {})
@@ -31,5 +30,4 @@ def generate_institutional_research_memo(
         governance_df.to_string(index=False),
         "========================================================================",
     ]
-    return "
-".join(lines)
+    return chr(10).join(lines)
