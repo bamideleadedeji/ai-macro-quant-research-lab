@@ -72,16 +72,20 @@ regimes_df = classify_macro_regimes(feats)
 X_full = pd.concat([feats, ns_factors], axis=1).dropna()
 y_future = panel["DGS10"].shift(-horizon).reindex(X_full.index)
 
-models = [
-    RandomWalkForecaster("dgs10_level"),
-    ARIMAForecaster(target_level_col="dgs10_level"),
-    GJRGARCHForecaster(target_level_col="dgs10_level"),
-    RidgeMacroForecaster(target_level_col="dgs10_level"),
-    GBDTMacroForecaster(target_level_col="dgs10_level"),
-]
-oos_preds, leaderboard = run_walk_forward_validation(
-    X=X_full, y_future=y_future, models=models, min_train_size=252, step_size=horizon, horizon=horizon
-)
+@st.cache_data(ttl=3600, show_spinner="Running Walk-Forward Econometric & ML Validation...")
+def execute_cached_experiment(as_of_str: str, h: int, mode: str):
+    _m = [
+        RandomWalkForecaster("dgs10_level"),
+        ARIMAForecaster(target_level_col="dgs10_level"),
+        GJRGARCHForecaster(target_level_col="dgs10_level"),
+        RidgeMacroForecaster(target_level_col="dgs10_level"),
+        GBDTMacroForecaster(target_level_col="dgs10_level"),
+    ]
+    return run_walk_forward_validation(
+        X=X_full, y_future=y_future, models=_m, min_train_size=252, step_size=max(h, 21), horizon=h
+    )
+
+oos_preds, leaderboard = execute_cached_experiment(as_of_date, horizon, data_mode)
 gov_df = evaluate_model_governance(leaderboard, leakage_passed=leak_audit["passed"], min_oos_samples=30, min_coverage=0.70)
 
 c1, c2, c3, c4 = st.columns(4)
