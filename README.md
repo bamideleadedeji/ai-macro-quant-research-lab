@@ -1,10 +1,22 @@
 # Institutional AI Macro & Yield Forecasting Research Platform
 
-Author: Bamidele Adedeji
+**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 11/11 Passing
 
-## Architecture & Sprint 1-4 Modules
-- **Data & PIT:** FRED/ALFRED vintage filtering (release_date <= as_of_date) & leakage detector.
-- **Economics:** Nelson-Siegel yield curve, ACM term premium, Fisher real yield, macro regimes & transmission channels.
-- **Models:** RandomWalk, ARIMA, VAR + Granger causality, Kalman State-Space, GJR-GARCH, Ridge & GBDT.
-- **Validation & Portfolio:** Expanding-window walk-forward, Diebold-Mariano tests, Risk-Parity vol-targeting & stress testing.
-- **Governance:** Experiment logger, permutation XAI, model registry & Streamlit app (app.py).
+## Executive Summary
+End-to-end institutional macro and yield research platform enforcing ALFRED point-in-time vintage rules (`release_date <= as_of_date`), fixed-income economic theory, 7-model walk-forward validation, Diebold-Mariano significance tests, risk-parity portfolio construction, permutation explainability, and model governance.
+
+## Architecture & Modules
+- **Data & PIT:** FRED/ALFRED ingestion, vintage filtering, causal features, SQLite store, leakage detector.
+- **Economics:** Dynamic Nelson-Siegel yield curve, ACM term premium, Fisher real yield, macro regimes, transmission channels.
+- **Models & Validation:** RandomWalk, ARIMA, VAR + Granger causality, Kalman State-Space, GJR-GARCH, Ridge, GBDT, Diebold-Mariano tests.
+- **Portfolio & Governance:** Risk-parity volatility targeting, canonical macro stress testing, permutation XAI, SHA-256 experiment logger, model registry, `app.py`.
+
+## Academic References
+- Adrian, T., Crump, R. K., & Moench, E. (2013). *Pricing the Term Structure with Linear Regressions.* Journal of Financial Economics.
+- Diebold, F. X., & Li, C. (2006). *Forecasting the Term Structure of Government Bond Yields.* Journal of Econometrics.
+- Diebold, F. X., & Mariano, R. S. (1995). *Comparing Predictive Accuracy.* Journal of Business & Economic Statistics.
+- Harvey, A. C. (1989). *Forecasting, Structural Time Series Models and the Kalman Filter.* Cambridge University Press.
+- Maillard, S., Roncalli, T., & Teiletche, J. (2010). *The Properties of Equally Weighted Risk Contribution Portfolios.* Journal of Portfolio Management.
+
+## Quickstart
+    pip install -r requirements.txt && pytest -v && streamlit run app.py
