@@ -28,7 +28,7 @@ from portfolio.risk_budget import apply_risk_parity_vol_target
 from portfolio.transaction_costs import run_net_of_cost_backtest
 from portfolio.attribution import decompose_portfolio_attribution
 from portfolio.stress_testing import run_macro_stress_tests
-from explainability.feature_importance import compute_permutation_importance
+from explainability.feature_importance import compute_permutation_importance, compute_multi_horizon_importance
 from governance.model_registry import evaluate_model_governance
 from reporting.research_memo import generate_institutional_research_memo
 
@@ -91,7 +91,7 @@ def execute_cached_experiment(as_of_str: str, h: int, mode: str):
         RandomWalkForecaster("dgs10_level"),
         ARIMAForecaster(target_level_col="dgs10_level"),
         VARMacroForecaster(maxlags=2, target_level_col="dgs10_level"),
-        KalmanStateSpaceForecaster(target_level_col="dgs10_level"),
+        KalmanStateSpaceForecaster(target_level_col="dgs10_level", horizon=h),
         GJRGARCHForecaster(target_level_col="dgs10_level"),
         RidgeMacroForecaster(target_level_col="dgs10_level"),
         GBDTMacroForecaster(target_level_col="dgs10_level"),
@@ -189,10 +189,14 @@ with t4:
     ridge_m = RidgeMacroForecaster(target_level_col="dgs10_level").fit(X_full.loc[valid_idx[:split]], y_future.loc[valid_idx[:split]])
     imp_df = compute_permutation_importance(ridge_m, X_full.loc[valid_idx[split:]], y_future.loc[valid_idx[split:]], n_repeats=5)
     st.plotly_chart(px.bar(imp_df, x="RMSE_Increase", y="Feature", orientation="h", title="Feature Importance (OOS RMSE Increase When Shuffled)"), use_container_width=True)
+    st.markdown("#### Feature Importance Across Forecasting Horizons (1d, 5d, 21d, 63d)")
+    mh_df = compute_multi_horizon_importance(lambda: RidgeMacroForecaster(target_level_col="dgs10_level"), X_full, panel["DGS10"], horizons=[1, 5, 21, 63], n_repeats=3)
+    st.dataframe(mh_df, use_container_width=True)
 
 with t5:
     st.subheader("Institutional Model Governance Gate & Research Memorandum")
     st.dataframe(gov_df, use_container_width=True)
-    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT5", as_of_date, leaderboard, {"strategy": {}, "benchmark_60_40": {}}, gov_df)
+    p_sum_memo = p_sum if 'p_sum' in locals() else {"strategy": {}, "benchmark_60_40": {}}
+    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT6", as_of_date, leaderboard, p_sum_memo, gov_df)
     st.download_button("Download Institutional Research Memo (.txt)", memo_txt, file_name=f"Research_Memo_{as_of_date}.txt")
     st.code(memo_txt, language="text")
