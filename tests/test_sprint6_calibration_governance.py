@@ -25,8 +25,8 @@ def test_conformal_calibration_and_ic_governance():
         {"Model": "Kalman_Conformal", "OOS_Samples": 60, "Coverage_90pct": 0.88, "DM_p_value": 0.0006, "Beats_RW_5pct": True},
     ])
     gov = evaluate_model_governance(lb, leakage_passed=True)
-    assert gov.iloc[0]["Governance_Status"] == "CONDITIONAL_APPROVAL"
-    assert gov.iloc[1]["Governance_Status"] == "APPROVED"
+    assert gov.set_index("Model").loc["Kalman_StateSpace", "Governance_Status"] == "CONDITIONAL_APPROVAL"
+    assert gov.set_index("Model").loc["Kalman_Conformal", "Governance_Status"] == "APPROVED"
 
     X = pd.DataFrame({"dgs10_level": y_true, "macro_slope": rng.normal(0, 0.2, 150)}, index=idx)
     mh = compute_multi_horizon_importance(lambda: RidgeMacroForecaster(target_level_col="dgs10_level"), X, y_true, horizons=[1, 5, 21], n_repeats=3)

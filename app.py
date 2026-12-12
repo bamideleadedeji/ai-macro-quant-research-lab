@@ -23,6 +23,7 @@ from models.machine_learning.lightgbm import GBDTMacroForecaster
 from models.model_cards import get_model_cards_df
 from validation.walk_forward import run_walk_forward_validation
 from validation.forecast_diagnostics import mincer_zarnowitz_test, clark_west_test, giacomini_white_test
+from validation.regime_evaluation import evaluate_regime_conditional_performance, evaluate_subperiod_stability
 from portfolio.allocation import generate_validated_weights
 from portfolio.risk_budget import apply_risk_parity_vol_target
 from portfolio.transaction_costs import run_net_of_cost_backtest
@@ -154,6 +155,13 @@ with t2:
         })
     if diag_rows:
         st.dataframe(pd.DataFrame(diag_rows), use_container_width=True)
+
+    st.markdown("#### Regime-Conditional Forecast Performance & Sub-Period Stability")
+    c_reg, c_stab = st.columns(2)
+    with c_reg:
+        st.dataframe(evaluate_regime_conditional_performance(y_future, oos_preds, regimes_df["macro_regime"]), use_container_width=True)
+    with c_stab:
+        st.dataframe(evaluate_subperiod_stability(y_future, oos_preds), use_container_width=True)
 
     st.markdown("#### Economic Hypotheses, Assumptions & Failure Modes")
     st.dataframe(get_model_cards_df(), use_container_width=True)
