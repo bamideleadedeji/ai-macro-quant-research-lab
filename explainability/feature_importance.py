@@ -9,10 +9,6 @@ def compute_permutation_importance(
     n_repeats: int = 10,
     random_state: int = 42,
 ) -> pd.DataFrame:
-    """
-    Model-agnostic out-of-sample permutation feature attribution measuring RMSE degradation
-    when each macro/yield-curve predictor is shuffled.
-    """
     rng = np.random.default_rng(random_state)
     base_pred = fitted_model.predict_with_intervals(X_val)["y_pred"]
     aligned = pd.DataFrame({"y": y_val, "p": base_pred}).dropna()
@@ -34,3 +30,30 @@ def compute_permutation_importance(
             "Std_Error": round(float(np.std(deltas, ddof=1)), 5),
         })
     return pd.DataFrame(rows).sort_values("RMSE_Increase", ascending=False).reset_index(drop=True)
+
+def compute_multi_horizon_importance(
+    model_factory_fn,
+    X_full: pd.DataFrame,
+    target_series: pd.Series,
+    horizons: list[int] = [1, 5, 21, 63],
+    n_repeats: int = 5,
+) -> pd.DataFrame:
+    """
+    Evaluates how macro vs. persistence feature importance shifts across short (1d/5d)
+    versus medium/long (21d/63d) forecasting horizons.
+    """
+    frames = []
+    for h in horizons:
+        y_h = target_series.shift(-h).reindex(X_full.index).dropna()
+        common = X_full.index.intersection(y_h.index)
+        if len(common) < 60:
+            continue
+        split = int(len(common) * 0.7)
+        m = model_factory_fn().fit(X_full.loc[common[:split]], y_h.loc[common[:split]])
+        imp = compute_permutation_importance(m, X_full.loc[common[split:]], y_h.loc[common[split:]], n_repeats=n_repeats)
+        imp["Horizon_Days"] = f"{h}d"
+        frames.append(imp[["Feature", "Horizon_Days", "RMSE_Increase"]])
+    if not frames:
+        return pd.DataFrame(columns=["Feature", "Horizon_Days", "RMSE_Increase"])
+    long_df = pd.concat(frames, ignore_index=True)
+    return long_df.pivot(index="Feature", columns="Horizon_Days", values="RMSE_Increase").fillna(0.0).reset_index()

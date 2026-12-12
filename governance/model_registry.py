@@ -10,35 +10,56 @@ def evaluate_model_governance(
     min_coverage: float = 0.75,
 ) -> pd.DataFrame:
     """
-    Institutional Principle #5 & #8:
-    A model receives `APPROVED` governance status ONLY if:
-      1. Point-in-time leakage audit passed (`leakage_passed == True`),
-      2. Out-of-sample sample size >= `min_oos_samples`,
-      3. Prediction-interval empirical coverage >= `min_coverage`, AND
-      4. It either beats RandomWalk at 5% DM significance (`Beats_RW_5pct == True`) or is the RandomWalk baseline.
+    Institutional Model Governance Gate with Investment Committee Pros, Cons & Actionable Rationale.
     """
     rows = []
     for _, r in leaderboard_df.iterrows():
         m_name = str(r["Model"])
         oos_n = int(r.get("OOS_Samples", 0))
         cov = float(r.get("Coverage_90pct", 0.0))
+        dm_p = float(r.get("DM_p_value", 1.0))
         beats_rw = bool(r.get("Beats_RW_5pct", False))
 
-        reasons = []
-        if not leakage_passed:
-            reasons.append("FAILED_LEAKAGE_AUDIT")
-        if oos_n < min_oos_samples:
-            reasons.append(f"LOW_OOS_N({oos_n}<{min_oos_samples})")
-        if cov < min_coverage:
-            reasons.append(f"UNDER_COVERED({cov:.2f}<{min_coverage:.2f})")
-        if m_name != "RandomWalk" and not beats_rw:
-            reasons.append("NO_SIGNIFICANT_DM_EDGE_VS_RW")
+        pros, cons = [], []
+        if leakage_passed:
+            pros.append("Zero PIT leakage")
+        else:
+            cons.append("Failed PIT leakage audit")
 
-        status = "APPROVED" if not reasons else "REJECTED_FOR_PRODUCTION"
+        if m_name == "RandomWalk":
+            pros.append("Martingale hurdle benchmark")
+        elif beats_rw:
+            pros.append(f"Beats RW statistically (DM p={dm_p:.4f})")
+        else:
+            cons.append(f"No significant DM edge vs RW (p={dm_p:.4f})")
+
+        if cov >= min_coverage:
+            pros.append(f"Well-calibrated intervals ({cov*100:.1f}% >= {min_coverage*100:.0f}%)")
+        else:
+            cons.append(f"Interval under-coverage ({cov*100:.1f}% < {min_coverage*100:.0f}%)")
+
+        if oos_n < min_oos_samples:
+            cons.append(f"Small OOS sample ({oos_n} < {min_oos_samples})")
+
+        if not leakage_passed or oos_n < min_oos_samples:
+            status = "REJECTED_FOR_PRODUCTION"
+            rec = "Fix data provenance or expand OOS sample window."
+        elif (m_name == "RandomWalk" or beats_rw) and cov >= min_coverage:
+            status = "APPROVED"
+            rec = "Cleared for production portfolio allocation."
+        elif beats_rw and cov < min_coverage:
+            status = "CONDITIONAL_APPROVAL"
+            rec = "Strong point accuracy; apply conformal variance recalibration before live sizing."
+        else:
+            status = "REJECTED_FOR_PRODUCTION"
+            rec = "Retain in research sandbox; insufficient out-of-sample edge over benchmark."
+
         rows.append({
             "Model": m_name,
             "Governance_Status": status,
-            "Audit_Notes": "PASS_ALL_GATES" if not reasons else "; ".join(reasons),
+            "Pros": "; ".join(pros) if pros else "None",
+            "Cons": "; ".join(cons) if cons else "None",
+            "IC_Recommendation": rec,
             "Reviewed_UTC": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         })
     return pd.DataFrame(rows)
