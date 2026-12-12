@@ -20,10 +20,13 @@ from models.econometric.gjr_garch import GJRGARCHForecaster
 from models.econometric.kalman_state_space import KalmanStateSpaceForecaster
 from models.machine_learning.ridge import RidgeMacroForecaster
 from models.machine_learning.lightgbm import GBDTMacroForecaster
+from models.model_cards import get_model_cards_df
 from validation.walk_forward import run_walk_forward_validation
+from validation.forecast_diagnostics import mincer_zarnowitz_test, clark_west_test, giacomini_white_test
 from portfolio.allocation import generate_validated_weights
 from portfolio.risk_budget import apply_risk_parity_vol_target
 from portfolio.transaction_costs import run_net_of_cost_backtest
+from portfolio.attribution import decompose_portfolio_attribution
 from portfolio.stress_testing import run_macro_stress_tests
 from explainability.feature_importance import compute_permutation_importance
 from governance.model_registry import evaluate_model_governance
@@ -31,7 +34,7 @@ from reporting.research_memo import generate_institutional_research_memo
 
 st.set_page_config(page_title="AI Macro & Yield Quant Research Lab", layout="wide")
 st.title("Institutional AI Macro & Yield Forecasting Research Platform")
-st.caption("Point-in-Time ALFRED | Nelson-Siegel, ACM Term Premium & Fisher Real Yield | 7-Model Econometric vs. ML Lab | Risk-Parity & Stress Testing | Governance")
+st.caption("ALFRED Point-in-Time | Nelson-Siegel, ACM Term Premium & Fisher Real Yield | 7-Model Econometric & ML Lab | MZ/CW/GW Diagnostics | Risk-Parity & Attribution | Governance")
 
 with st.sidebar:
     st.header("Research Experiment Controls")
@@ -108,8 +111,8 @@ c4.metric("Macro Regime & 12M Rec Prob", str(regimes_df["macro_regime"].iloc[-1]
 
 t1, t2, t3, t4, t5 = st.tabs([
     "[1] Macro Theory & Yield Curve",
-    "[2] 7-Model Challenger Validation",
-    "[3] Risk-Parity Portfolio & Stress Test",
+    "[2] 7-Model Validation & Diagnostics",
+    "[3] Risk-Parity, Attribution & Stress",
     "[4] Explainability (XAI)",
     "[5] Governance & Research Memo",
 ])
@@ -126,14 +129,37 @@ with t1:
 with t2:
     st.subheader("Walk-Forward Out-of-Sample 7-Model Leaderboard (Diebold-Mariano vs. Random Walk)")
     st.dataframe(leaderboard, use_container_width=True)
-    best_name = leaderboard.sort_values("RMSE").iloc[0]["Model"]
-    if not oos_preds[best_name].empty:
-        plot_df = oos_preds[best_name].copy()
-        plot_df["Actual_DGS10"] = y_future.reindex(plot_df.index)
-        st.plotly_chart(px.line(plot_df[["Actual_DGS10", "y_pred", "lower", "upper"]].dropna(), title=f"{best_name}: Out-of-Sample Forecast & 90% Prediction Intervals"), use_container_width=True)
+
+    st.markdown("#### Institutional Econometric Diagnostics (Mincer-Zarnowitz, Clark-West & Giacomini-White)")
+    rw_df = oos_preds.get("RandomWalk", pd.DataFrame())
+    diag_rows = []
+    for m_name, m_df in oos_preds.items():
+        if m_df.empty or rw_df.empty:
+            continue
+        al = pd.DataFrame({"y": y_future, "pm": m_df["y_pred"], "pb": rw_df["y_pred"]}).dropna()
+        if len(al) < 15:
+            continue
+        mz = mincer_zarnowitz_test(al["y"].values, al["pm"].values)
+        cw = clark_west_test(al["y"].values, al["pm"].values, al["pb"].values) if m_name != "RandomWalk" else {"cw_stat": 0.0, "one_sided_pvalue": 1.0, "nested_beats_rw_5pct": False}
+        gw = giacomini_white_test(al["y"].values, al["pm"].values, al["pb"].values) if m_name != "RandomWalk" else {"gw_wald_stat": 0.0, "p_value": 1.0, "conditional_diff_5pct": False}
+        diag_rows.append({
+            "Model": m_name,
+            "MZ_Alpha": mz["alpha"],
+            "MZ_Beta": mz["beta"],
+            "MZ_Unbiased_5pct": mz["unbiased_5pct"],
+            "CW_Stat": cw["cw_stat"],
+            "CW_p_value": cw["one_sided_pvalue"],
+            "GW_Wald": gw["gw_wald_stat"],
+            "GW_p_value": gw["p_value"],
+        })
+    if diag_rows:
+        st.dataframe(pd.DataFrame(diag_rows), use_container_width=True)
+
+    st.markdown("#### Economic Hypotheses, Assumptions & Failure Modes")
+    st.dataframe(get_model_cards_df(), use_container_width=True)
 
 with t3:
-    st.subheader("Inverse-Vol Risk Parity Portfolio & Canonical Macro Shock Stress Testing")
+    st.subheader("Inverse-Vol Risk Parity Portfolio, Return Attribution & Stress Testing")
     best_row = leaderboard.sort_values("RMSE").iloc[0]
     best_oos = oos_preds[best_row["Model"]]
     if not best_oos.empty:
@@ -148,8 +174,13 @@ with t3:
         m2.metric("Sortino / Calmar", f"{p_sum['strategy']['sortino']:.2f} / {p_sum['strategy']['calmar']:.2f}")
         m3.metric("Max Drawdown", f"{p_sum['strategy']['max_dd_pct']:.2f}%", delta=f"Turnover: {p_sum['avg_daily_turnover_pct']:.2f}%/d")
         st.plotly_chart(px.line(curve[["Strategy_Equity", "Benchmark_60_40"]], title="Cumulative Net-of-Cost Growth ($1.00 Initial)"), use_container_width=True)
-        st.markdown("#### Canonical Macro Regime & Rate-Shock Stress Tests (Latest Allocation)")
-        st.dataframe(run_macro_stress_tests(rp_w.iloc[-1].to_dict()), use_container_width=True)
+        col_attr, col_str = st.columns(2)
+        with col_attr:
+            st.markdown("#### Additive Return Attribution (Reconciled)")
+            st.dataframe(decompose_portfolio_attribution(rp_w, sim_rets, cost_bps=cost_bps), use_container_width=True)
+        with col_str:
+            st.markdown("#### Canonical Macro Stress Tests")
+            st.dataframe(run_macro_stress_tests(rp_w.iloc[-1].to_dict()), use_container_width=True)
 
 with t4:
     st.subheader("Out-of-Sample Permutation Feature Attribution")
@@ -162,6 +193,6 @@ with t4:
 with t5:
     st.subheader("Institutional Model Governance Gate & Research Memorandum")
     st.dataframe(gov_df, use_container_width=True)
-    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT4", as_of_date, leaderboard, {"strategy": {}, "benchmark_60_40": {}}, gov_df)
+    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT5", as_of_date, leaderboard, {"strategy": {}, "benchmark_60_40": {}}, gov_df)
     st.download_button("Download Institutional Research Memo (.txt)", memo_txt, file_name=f"Research_Memo_{as_of_date}.txt")
     st.code(memo_txt, language="text")
