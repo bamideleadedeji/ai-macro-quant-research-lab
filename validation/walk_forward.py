@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from models.base_forecaster import BaseForecaster
 from validation.diebold_mariano import diebold_mariano_test
-from validation.calibration import evaluate_interval_calibration
+from validation.calibration import evaluate_interval_calibration, apply_conformal_recalibration
 
 def run_walk_forward_validation(
     X: pd.DataFrame,
@@ -48,6 +48,9 @@ def run_walk_forward_validation(
     summary_rows = []
     for m in models:
         pdf = oos_preds[m.name]
+        if not pdf.empty:
+            pdf = apply_conformal_recalibration(y_all, pdf, alpha=alpha, min_calib=15)
+            oos_preds[m.name] = pdf
         cal = evaluate_interval_calibration(y_all, pdf, nominal_coverage=1.0 - alpha)
         if m.name != benchmark_name and not bench_df.empty and not pdf.empty:
             aligned = pd.DataFrame({"y": y_all, "pm": pdf["y_pred"], "pb": bench_df["y_pred"]}).dropna()
