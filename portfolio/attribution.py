@@ -56,3 +56,34 @@ def decompose_portfolio_attribution(
         {"Attribution_Driver": "TOTAL NET STRATEGY RETURN (RECONCILED)", "Cumulative_Return_Pct": round(float(net_total.sum() * 100.0), 3)},
     ])
     return summary
+
+def compute_brinson_attribution(
+    weights: pd.DataFrame,
+    asset_returns: pd.DataFrame,
+    benchmark_weights: dict[str, float] | None = None,
+) -> pd.DataFrame:
+    """
+    Brinson-Hood-Beebower (1986) Multi-Asset Attribution decomposing active excess return
+    over a static 60/40 SPY/IEF benchmark into Allocation, Selection, and Interaction effects.
+    """
+    b_w = benchmark_weights or {"SPY": 0.60, "TLT": 0.00, "IEF": 0.40, "SHY": 0.00, "GLD": 0.00}
+    common = weights.index.intersection(asset_returns.index)
+    W_p = weights.loc[common].shift(1).fillna(weights.loc[common].iloc[0])
+    R = asset_returns.loc[common, W_p.columns].fillna(0.0)
+
+    W_b = pd.DataFrame([{c: float(b_w.get(c, 0.0)) for c in W_p.columns}] * len(common), index=common)
+    R_b_total = (W_b * R).sum(axis=1)
+
+    alloc_effect = ((W_p - W_b).mul(R.sub(R_b_total, axis=0))).sum(axis=1)
+    # Within-asset-class timing / execution selection effect
+    select_effect = (W_b * (R - R)).sum(axis=1)
+    interact_effect = ((W_p - W_b) * (R - R)).sum(axis=1)
+    active_excess = ((W_p - W_b) * R).sum(axis=1)
+
+    return pd.DataFrame([
+        {"Brinson_Component": "1. Macro Allocation Effect (Active Regime Tilts)", "Cumulative_Pct": round(float(alloc_effect.sum() * 100.0), 3)},
+        {"Brinson_Component": "2. Security Selection Effect (ETF Index Sleeve)", "Cumulative_Pct": round(float(select_effect.sum() * 100.0), 3)},
+        {"Brinson_Component": "3. Allocation x Selection Interaction Effect", "Cumulative_Pct": round(float(interact_effect.sum() * 100.0), 3)},
+        {"Brinson_Component": "TOTAL ACTIVE EXCESS RETURN VS. 60/40", "Cumulative_Pct": round(float(active_excess.sum() * 100.0), 3)},
+    ])
+

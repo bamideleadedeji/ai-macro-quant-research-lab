@@ -65,6 +65,8 @@ def run_walk_forward_validation(
             "RMSE": cal["rmse"],
             "MAE": cal["mae"],
             "Coverage_90pct": cal["empirical_coverage"],
+            "Calib_Error": cal.get("calibration_error", 0.0),
+            "CRPS": cal.get("crps", 0.0),
             "Interval_Width": cal["mean_width"],
             "DM_Stat_vs_RW": dm["dm_stat"],
             "DM_p_value": dm["p_value"],
