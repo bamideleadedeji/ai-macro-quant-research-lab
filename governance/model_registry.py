@@ -4,45 +4,60 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
+DEFAULT_GOVERNANCE_WEIGHTS = {
+    "pit_integrity": 20.0,
+    "calibration": 20.0,
+    "accuracy": 15.0,
+    "statistical_edge": 15.0,
+    "stability": 10.0,
+    "interpretability": 10.0,
+    "portfolio_readiness": 10.0,
+}
+
 def compute_model_confidence_score(
     row: pd.Series,
     best_rmse: float,
     worst_rmse: float,
     leakage_passed: bool,
     nominal_coverage: float = 0.90,
+    weights: dict[str, float] | None = None,
 ) -> float:
-    """
-    Computes a transparent 0-100 Institutional Governance Confidence Score combining:
-      - PIT Data Integrity (25 pts)
-      - Uncertainty Calibration Accuracy (25 pts)
-      - Relative Point-Forecast RMSE Ranking (20 pts)
-      - Statistical Significance vs. Martingale Benchmark (15 pts)
-      - OOS Sample Depth & Stability (15 pts)
-    """
-    pit_pts = 25.0 if leakage_passed else 0.0
+    w = weights or DEFAULT_GOVERNANCE_WEIGHTS
+    pit_pts = w["pit_integrity"] if leakage_passed else 0.0
 
     cov = float(row.get("Coverage_90pct", 0.0))
-    cov_err = abs(cov - nominal_coverage)
-    cal_pts = 25.0 * max(0.0, 1.0 - (cov_err / 0.25))
+    cal_pts = w["calibration"] * max(0.0, 1.0 - (abs(cov - nominal_coverage) / 0.25))
 
     rmse = float(row.get("RMSE", worst_rmse))
     spread = max(worst_rmse - best_rmse, 1e-8)
-    rmse_pts = 20.0 * np.clip(1.0 - ((rmse - best_rmse) / spread), 0.0, 1.0)
+    acc_pts = w["accuracy"] * np.clip(1.0 - ((rmse - best_rmse) / spread), 0.0, 1.0)
 
     m_name = str(row.get("Model", ""))
     dm_stat = float(row.get("DM_Stat_vs_RW", 0.0))
     dm_p = float(row.get("DM_p_value", 1.0))
     if m_name == "RandomWalk":
-        sig_pts = 15.0
+        sig_pts = w["statistical_edge"]
     elif dm_stat < 0.0:
-        sig_pts = 15.0 * max(0.0, 1.0 - dm_p)
+        sig_pts = w["statistical_edge"] * max(0.0, 1.0 - dm_p)
     else:
-        sig_pts = 3.0 * max(0.0, 1.0 - dm_p)
+        sig_pts = 0.2 * w["statistical_edge"] * max(0.0, 1.0 - dm_p)
 
     oos_n = int(row.get("OOS_Samples", 0))
-    sample_pts = 15.0 * min(1.0, oos_n / 50.0)
+    stab_pts = w["stability"] * min(1.0, oos_n / 50.0)
+    interp_pts = w["interpretability"] * (1.0 if m_name in {"RandomWalk", "ARIMA_111", "VAR_YieldCurve", "Kalman_StateSpace", "Ridge_Macro", "Bayesian_Ridge", "Bayesian_TVP"} else 0.75)
+    ready_pts = w["portfolio_readiness"] if (leakage_passed and cov >= 0.75 and oos_n >= 30) else 0.3 * w["portfolio_readiness"]
 
-    return round(float(np.clip(pit_pts + cal_pts + rmse_pts + sig_pts + sample_pts, 0.0, 100.0)), 1)
+    total = pit_pts + cal_pts + acc_pts + sig_pts + stab_pts + interp_pts + ready_pts
+    return round(float(np.clip(total, 0.0, 100.0)), 1)
+
+def select_research_and_production_winners(leaderboard_df: pd.DataFrame, governance_df: pd.DataFrame) -> dict:
+    research_winner = str(leaderboard_df.sort_values("RMSE").iloc[0]["Model"]) if not leaderboard_df.empty else "None"
+    approved = governance_df[governance_df["Governance_Status"] == "APPROVED"]
+    if not approved.empty:
+        prod_winner = str(approved.sort_values("Confidence_Score", ascending=False).iloc[0]["Model"])
+    else:
+        prod_winner = "RandomWalk"
+    return {"research_winner": research_winner, "production_winner": prod_winner}
 
 def evaluate_model_governance(
     leaderboard_df: pd.DataFrame,
@@ -69,7 +84,7 @@ def evaluate_model_governance(
             cons.append("Failed PIT leakage audit")
 
         if m_name == "RandomWalk":
-            pros.append("Martingale benchmark")
+            pros.append("Martingale hurdle benchmark")
         elif beats_rw:
             pros.append(f"Beats RW statistically (DM p={dm_p:.4f})")
         else:
@@ -79,9 +94,6 @@ def evaluate_model_governance(
             pros.append(f"Well-calibrated intervals ({cov*100:.1f}% >= {min_coverage*100:.0f}%)")
         else:
             cons.append(f"Interval under-coverage ({cov*100:.1f}% < {min_coverage*100:.0f}%)")
-
-        if oos_n < min_oos_samples:
-            cons.append(f"Small OOS sample ({oos_n} < {min_oos_samples})")
 
         if not leakage_passed or oos_n < min_oos_samples:
             status = "REJECTED_FOR_PRODUCTION"
