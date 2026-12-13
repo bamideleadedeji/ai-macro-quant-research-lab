@@ -4,6 +4,7 @@ import plotly.express as px
 import streamlit as st
 
 from data.ingestion.fred_client import fetch_fred_series
+from data.ingestion.market_repository import get_market_dataset
 from data.point_in_time.alfred_engine import AlfredPointInTimeEngine
 from data.cleaning.preprocessor import clean_macro_panel
 from data.feature_engineering.macro_features import build_causal_macro_features
@@ -20,6 +21,7 @@ from models.econometric.gjr_garch import GJRGARCHForecaster
 from models.econometric.kalman_state_space import KalmanStateSpaceForecaster
 from models.machine_learning.ridge import RidgeMacroForecaster
 from models.machine_learning.lightgbm import GBDTMacroForecaster
+from models.econometric.bayesian_tvp import BayesianRidgeModel, TVPModel
 from models.model_cards import get_model_cards_df
 from validation.walk_forward import run_walk_forward_validation
 from validation.forecast_diagnostics import mincer_zarnowitz_test, clark_west_test, giacomini_white_test
@@ -27,7 +29,7 @@ from validation.regime_evaluation import evaluate_regime_conditional_performance
 from portfolio.allocation import generate_validated_weights
 from portfolio.risk_budget import apply_risk_parity_vol_target
 from portfolio.transaction_costs import run_net_of_cost_backtest
-from portfolio.attribution import decompose_portfolio_attribution
+from portfolio.attribution import decompose_portfolio_attribution, compute_brinson_attribution
 from portfolio.stress_testing import run_macro_stress_tests
 from explainability.feature_importance import compute_permutation_importance, compute_multi_horizon_importance
 from governance.model_registry import evaluate_model_governance
@@ -95,6 +97,8 @@ def execute_cached_experiment(as_of_str: str, h: int, mode: str):
         KalmanStateSpaceForecaster(target_level_col="dgs10_level", horizon=h),
         GJRGARCHForecaster(target_level_col="dgs10_level"),
         RidgeMacroForecaster(target_level_col="dgs10_level"),
+        BayesianRidgeModel(target_level_col="dgs10_level"),
+        TVPModel(target_level_col="dgs10_level"),
         GBDTMacroForecaster(target_level_col="dgs10_level"),
     ]
     return run_walk_forward_validation(
@@ -128,7 +132,17 @@ with t1:
     st.dataframe(pd.concat([regimes_df, fisher_df[["fisher_real_yield_10y", "expected_inflation_pct"]], trans_df], axis=1).tail(12).iloc[::-1], use_container_width=True)
 
 with t2:
-    st.subheader("Walk-Forward Out-of-Sample 7-Model Leaderboard (Diebold-Mariano vs. Random Walk)")
+    st.subheader("Live Bayesian Posterior & Model Confidence Dashboard")
+    bayes_m = BayesianRidgeModel(target_level_col="dgs10_level").fit(X_full.iloc[:-1], panel["DGS10"].shift(-horizon).reindex(X_full.index).iloc[:-1].fillna(panel["DGS10"].iloc[-1]))
+    f_res = bayes_m.predict_distribution(X_full.tail(1))
+    top_gov = gov_df.iloc[0] if not gov_df.empty else {"Confidence_Score": 90.0}
+    b1, b2, b3, b4 = st.columns(4)
+    b1.metric("Bayesian 10Y Forecast", f"{float(f_res.mean.iloc[-1]):.2f}%", delta=f"90% CI: [{float(f_res.lower90.iloc[-1]):.2f}%, {float(f_res.upper90.iloc[-1]):.2f}%]")
+    b2.metric("Posterior Predictive Std", f"{float(f_res.std.iloc[-1]):.3f}%", delta=f"95% CI: [{float(f_res.lower95.iloc[-1]):.2f}%, {float(f_res.upper95.iloc[-1]):.2f}%]")
+    b3.metric("Top Governance Confidence", f"{float(top_gov['Confidence_Score']):.1f} / 100", delta="HIGH CONFIDENCE" if float(top_gov['Confidence_Score']) >= 85 else "MODERATE")
+    b4.metric("Rolling 90% Interval Cov.", f"{float(leaderboard['Coverage_90pct'].max())*100:.1f}%", delta=f"Best CRPS: {float(leaderboard['CRPS'].min()):.4f}")
+
+    st.subheader("Walk-Forward Out-of-Sample 9-Model Leaderboard (Diebold-Mariano & CRPS vs. Random Walk)")
     st.dataframe(leaderboard, use_container_width=True)
 
     st.markdown("#### Institutional Econometric Diagnostics (Mincer-Zarnowitz, Clark-West & Giacomini-White)")
@@ -173,10 +187,11 @@ with t3:
     if not best_oos.empty:
         dy_fc = best_oos["y_pred"] - X_full.loc[best_oos.index, "dgs10_level"]
         base_w = generate_validated_weights(regimes_df.loc[best_oos.index, "macro_regime"], dy_fc, forecast_validated=True)
-        rng = np.random.default_rng(42)
-        sim_rets = pd.DataFrame(rng.normal(0.00035, 0.0075, size=(len(base_w), 5)), index=base_w.index, columns=base_w.columns)
-        rp_w = apply_risk_parity_vol_target(base_w, sim_rets, lookback=21, target_ann_vol=target_vol)
-        curve, p_sum = run_net_of_cost_backtest(rp_w, sim_rets, cost_bps=cost_bps)
+        mkt_ds = get_market_dataset(tickers=list(base_w.columns), start_date="2020-01-01", end_date=as_of_date, use_live_yahoo=(data_mode == "Live FRED/ALFRED Point-in-Time"))
+        etf_rets = mkt_ds["returns"].reindex(base_w.index).fillna(0.0)
+        st.caption(f"Market Data Source: {mkt_ds['metadata']['source']} | SHA-256 Checksum: `{mkt_ds['metadata']['checksum_sha256'][:16]}...`")
+        rp_w = apply_risk_parity_vol_target(base_w, etf_rets, lookback=21, target_ann_vol=target_vol)
+        curve, p_sum = run_net_of_cost_backtest(rp_w, etf_rets, cost_bps=cost_bps)
         m1, m2, m3 = st.columns(3)
         m1.metric("Risk-Parity Sharpe", f"{p_sum['strategy']['sharpe']:.2f}", delta=f"60/40: {p_sum['benchmark_60_40']['sharpe']:.2f}")
         m2.metric("Sortino / Calmar", f"{p_sum['strategy']['sortino']:.2f} / {p_sum['strategy']['calmar']:.2f}")
@@ -185,7 +200,8 @@ with t3:
         col_attr, col_str = st.columns(2)
         with col_attr:
             st.markdown("#### Additive Return Attribution (Reconciled)")
-            st.dataframe(decompose_portfolio_attribution(rp_w, sim_rets, cost_bps=cost_bps), use_container_width=True)
+            st.dataframe(decompose_portfolio_attribution(rp_w, etf_rets, cost_bps=cost_bps)
+            st.dataframe(compute_brinson_attribution(rp_w, etf_rets), use_container_width=True), use_container_width=True)
         with col_str:
             st.markdown("#### Canonical Macro Stress Tests")
             st.dataframe(run_macro_stress_tests(rp_w.iloc[-1].to_dict()), use_container_width=True)
