@@ -1,6 +1,6 @@
 # Institutional AI Macro & Yield Forecasting Research Platform
 
-**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 25/25 Passing
+**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 27/27 Passing
 
 ## Executive Summary
 End-to-end institutional macro and yield research platform enforcing ALFRED point-in-time vintage rules (`release_date <= as_of_date`), fixed-income economic theory, 7-model walk-forward validation, Diebold-Mariano significance tests, risk-parity portfolio construction, permutation explainability, and model governance.
@@ -60,3 +60,11 @@ End-to-end institutional macro and yield research platform enforcing ALFRED poin
 ## Sprint 12 Additions
 - **Production Model Monitoring:** Post-deployment Coverage Drift, CRPS Drift, Forecast Bias, Prediction Drift & Population Stability Index (`PSI`) alerts.
 - **Modular Governance & Typed Calibration:** `CalibrationResult` dataclass with NumPy docstrings & separated `GovernanceScorer`, `GovernanceDecisionEngine`, and `GovernanceReporter` classes.
+
+## Visual Governance Pipeline
+
+    Raw Data -> Point-in-Time Audit -> Feature Engineering -> Forecast Models -> Validation -> Governance -> Portfolio Construction -> Investment Committee -> Production
+
+## Sprint 13 Additions
+- **Macro Scenario & Rate-Shock Engine:** Simulates Fed +200 bps hikes, +3.0% inflation surges, +100 bps term-premium widening & yield-curve inversions (`economics/scenario_engine.py`).
+- **Economic Depth & Bootstrap CIs:** 95% block-bootstrap confidence intervals on Sharpe/Return/MaxDD/IR, Statistical vs. Economic Significance bridge, Why Random Walk Wins, Institutional Limitations & Future Research Agenda.

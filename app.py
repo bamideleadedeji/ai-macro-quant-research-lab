@@ -13,6 +13,7 @@ from economics.yield_curve import extract_nelson_siegel_factors
 from economics.term_premium import decompose_term_premium
 from economics.inflation_model import compute_fisher_real_yield_and_inflation
 from economics.transmission_mechanisms import compute_transmission_channels
+from economics.scenario_engine import simulate_macro_scenarios
 from economics.economic_regimes import classify_macro_regimes
 from models.baseline.random_walk import RandomWalkForecaster
 from models.baseline.arima import ARIMAForecaster
@@ -211,7 +212,9 @@ with t3:
             st.dataframe(decompose_portfolio_attribution(rp_w, etf_rets, cost_bps=cost_bps), use_container_width=True)
             st.dataframe(compute_brinson_attribution(rp_w, etf_rets), use_container_width=True)
         with col_str:
-            st.markdown("#### Canonical Macro Stress Tests")
+            st.markdown("#### Policy Rate-Shock & Macro Scenario Engine")
+            beta_now = float(trans_df['monetary_passthrough_beta'].iloc[-1]) if 'monetary_passthrough_beta' in trans_df.columns else 0.65
+            st.dataframe(simulate_macro_scenarios(float(panel['DGS10'].iloc[-1]), beta_now, rp_w.iloc[-1].to_dict()), use_container_width=True)
             st.dataframe(run_macro_stress_tests(rp_w.iloc[-1].to_dict()), use_container_width=True)
         st.markdown("#### Transaction-Cost Sensitivity Curve (0 bps to 20 bps Execution Friction)")
         st.dataframe(run_transaction_cost_sensitivity(rp_w, etf_rets), use_container_width=True)
@@ -242,6 +245,7 @@ with t5:
         st.dataframe(mon_df, use_container_width=True)
     p_sum_memo = p_sum if 'p_sum' in locals() else {"strategy": {}, "benchmark_60_40": {}}
     ds_sha = mkt_ds['metadata']['checksum_sha256'] if 'mkt_ds' in locals() else 'N/A'
-    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT11", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha)
+    attr_memo = decompose_portfolio_attribution(rp_w, etf_rets, cost_bps=cost_bps) if 'rp_w' in locals() else None
+    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT13", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo)
     st.download_button("Download Institutional Research Memo (.txt)", memo_txt, file_name=f"Research_Memo_{as_of_date}.txt")
     st.code(memo_txt, language="text")
