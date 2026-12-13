@@ -32,7 +32,7 @@ def validate_market_prices(prices: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     dup_count = int(df.index.duplicated().sum())
     df = df[~df.index.duplicated(keep="last")].sort_index()
     # Keep business/trading days only
-    df = df[df.index.dayofweek < 5]
+    df = df[df.index.day_of_week < 5]
     missing_before = int(df.isna().sum().sum())
     df = df.ffill().dropna(how="any")
     if (df <= 0).any().any():
