@@ -37,6 +37,9 @@ class CalibrationResult:
     def get(self, key: str, default=None):
         return self.to_dict().get(key, default)
 
+    def __iter__(self):
+        return iter(self.to_dict())
+
 def compute_gaussian_crps(y_true: np.ndarray, mu: np.ndarray, sigma: np.ndarray) -> float:
     """
     Compute closed-form Continuous Ranked Probability Score (CRPS) for Gaussian predictive

@@ -34,6 +34,7 @@ from portfolio.stress_testing import run_macro_stress_tests
 from explainability.feature_importance import compute_permutation_importance, compute_multi_horizon_importance
 from governance.model_registry import evaluate_model_governance, select_research_and_production_winners
 from validation.spa_reality_check import hansen_spa_test
+from validation.monitoring import evaluate_production_monitoring
 from portfolio.optimization import combine_forecasts_inverse_crps, compare_forecast_combinations, run_transaction_cost_sensitivity
 from reporting.research_memo import generate_institutional_research_memo
 
@@ -235,6 +236,10 @@ with t5:
     g2.metric("Production Winner (Gov Cleared)", win_res["production_winner"])
     g3.metric("Hansen SPA Reality Check", f"p = {spa_res['spa_p_value']:.4f}", delta=f"Stat: {spa_res['spa_stat']:.2f}")
     st.dataframe(gov_df, use_container_width=True)
+    st.markdown("#### Live Production Model Monitoring (Coverage Drift, CRPS Drift, Forecast Bias & PSI)")
+    mon_df = evaluate_production_monitoring(y_future, oos_preds, recent_window=20)
+    if not mon_df.empty:
+        st.dataframe(mon_df, use_container_width=True)
     p_sum_memo = p_sum if 'p_sum' in locals() else {"strategy": {}, "benchmark_60_40": {}}
     ds_sha = mkt_ds['metadata']['checksum_sha256'] if 'mkt_ds' in locals() else 'N/A'
     memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT11", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha)

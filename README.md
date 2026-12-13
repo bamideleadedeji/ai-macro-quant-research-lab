@@ -56,3 +56,7 @@ End-to-end institutional macro and yield research platform enforcing ALFRED poin
 ## Sprint 11 Additions
 - **Institutional Research Manual:** Permanent platform constitution (`research/INSTITUTIONAL_RESEARCH_MANUAL.md`) governing PIT data, validation, promotion & model retirement.
 - **Auditability & Tail Risk:** KEY TAKEAWAYS box, Longitudinal Governance Record (Sprints 6-11), Experiment Provenance Metadata, 95% CVaR & Upside/Downside Capture Ratios.
+
+## Sprint 12 Additions
+- **Production Model Monitoring:** Post-deployment Coverage Drift, CRPS Drift, Forecast Bias, Prediction Drift & Population Stability Index (`PSI`) alerts.
+- **Modular Governance & Typed Calibration:** `CalibrationResult` dataclass with NumPy docstrings & separated `GovernanceScorer`, `GovernanceDecisionEngine`, and `GovernanceReporter` classes.
