@@ -236,6 +236,7 @@ with t5:
     g3.metric("Hansen SPA Reality Check", f"p = {spa_res['spa_p_value']:.4f}", delta=f"Stat: {spa_res['spa_stat']:.2f}")
     st.dataframe(gov_df, use_container_width=True)
     p_sum_memo = p_sum if 'p_sum' in locals() else {"strategy": {}, "benchmark_60_40": {}}
-    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT9", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res)
+    ds_sha = mkt_ds['metadata']['checksum_sha256'] if 'mkt_ds' in locals() else 'N/A'
+    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT11", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha)
     st.download_button("Download Institutional Research Memo (.txt)", memo_txt, file_name=f"Research_Memo_{as_of_date}.txt")
     st.code(memo_txt, language="text")
