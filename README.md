@@ -1,6 +1,6 @@
 # Institutional AI Macro & Yield Forecasting Research Platform
 
-**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 20/20 Passing
+**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 22/22 Passing
 
 ## Executive Summary
 End-to-end institutional macro and yield research platform enforcing ALFRED point-in-time vintage rules (`release_date <= as_of_date`), fixed-income economic theory, 7-model walk-forward validation, Diebold-Mariano significance tests, risk-parity portfolio construction, permutation explainability, and model governance.
@@ -40,3 +40,7 @@ End-to-end institutional macro and yield research platform enforcing ALFRED poin
 ## Sprint 9 Additions
 - **Data-Snooping & Governance:** Hansen's SPA Reality Check, Research vs. Production Winner separation, 7-pillar governance weights & Economic Interpretation memo.
 - **Economic Value & Notes:** Inverse-CRPS forecast combination, 0-20 bps transaction-cost sensitivity curve & Research Notes 07-08.
+
+## Sprint 10 Additions
+- **IC Research Memorandum:** 4-bullet Executive Summary, formal IC Decision Checkboxes, Statistical-to-Economic Value bridge & auditable confidence score weights.
+- **Portfolio & Philosophy:** Ulcer Index, Tracking Error, Information Ratio, Hit Ratio, Equal-Weight/Inverse-CRPS/BMA ensemble comparison & Research Philosophy.

@@ -34,7 +34,7 @@ from portfolio.stress_testing import run_macro_stress_tests
 from explainability.feature_importance import compute_permutation_importance, compute_multi_horizon_importance
 from governance.model_registry import evaluate_model_governance, select_research_and_production_winners
 from validation.spa_reality_check import hansen_spa_test
-from portfolio.optimization import combine_forecasts_inverse_crps, run_transaction_cost_sensitivity
+from portfolio.optimization import combine_forecasts_inverse_crps, compare_forecast_combinations, run_transaction_cost_sensitivity
 from reporting.research_memo import generate_institutional_research_memo
 
 st.set_page_config(page_title="AI Macro & Yield Quant Research Lab", layout="wide")
@@ -147,6 +147,11 @@ with t2:
     st.subheader("Walk-Forward Out-of-Sample 9-Model Leaderboard (Diebold-Mariano & CRPS vs. Random Walk)")
     st.dataframe(leaderboard, use_container_width=True)
 
+    st.markdown("#### Forecast Combination Horse-Race (Equal-Weight vs. Inverse-CRPS vs. Bayesian Model Averaging)")
+    ens_comp = compare_forecast_combinations(y_future, oos_preds, leaderboard, top_k=4)
+    if not ens_comp.empty:
+        st.dataframe(ens_comp, use_container_width=True)
+
     st.markdown("#### Institutional Econometric Diagnostics (Mincer-Zarnowitz, Clark-West & Giacomini-White)")
     rw_df = oos_preds.get("RandomWalk", pd.DataFrame())
     diag_rows = []
@@ -197,7 +202,7 @@ with t3:
         m1, m2, m3 = st.columns(3)
         m1.metric("Risk-Parity Sharpe", f"{p_sum['strategy']['sharpe']:.2f}", delta=f"60/40: {p_sum['benchmark_60_40']['sharpe']:.2f}")
         m2.metric("Sortino / Calmar", f"{p_sum['strategy']['sortino']:.2f} / {p_sum['strategy']['calmar']:.2f}")
-        m3.metric("Max Drawdown", f"{p_sum['strategy']['max_dd_pct']:.2f}%", delta=f"Turnover: {p_sum['avg_daily_turnover_pct']:.2f}%/d")
+        m3.metric("Max DD / Ulcer / IR", f"{p_sum['strategy']['max_dd_pct']:.2f}% / {p_sum['strategy'].get('ulcer_index', 0.0):.2f} / {p_sum['strategy'].get('information_ratio', 0.0):.2f}", delta=f"Hit: {p_sum['strategy'].get('hit_ratio_pct', 0.0):.1f}% | TE: {p_sum['strategy'].get('tracking_error_pct', 0.0):.2f}%")
         st.plotly_chart(px.line(curve[["Strategy_Equity", "Benchmark_60_40"]], title="Cumulative Net-of-Cost Growth ($1.00 Initial)"), use_container_width=True)
         col_attr, col_str = st.columns(2)
         with col_attr:
