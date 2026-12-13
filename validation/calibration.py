@@ -1,11 +1,65 @@
+"""
+Validation Module: Probabilistic Calibration, Closed-Form CRPS & Split-Conformal Intervals
+========================================================================================
+Provides typed `CalibrationResult` diagnostics and causal expanding-window conformal
+recalibration without future leakage.
+"""
+from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
+@dataclass
+class CalibrationResult:
+    """Structured probabilistic forecast calibration and accuracy evaluation result."""
+    empirical_coverage: float
+    nominal_coverage: float
+    calibration_error: float
+    mean_width: float
+    rmse: float
+    mae: float
+    crps: float
+
+    def to_dict(self) -> dict:
+        return {
+            "empirical_coverage": self.empirical_coverage,
+            "nominal_coverage": self.nominal_coverage,
+            "calibration_error": self.calibration_error,
+            "mean_width": self.mean_width,
+            "rmse": self.rmse,
+            "mae": self.mae,
+            "crps": self.crps,
+        }
+
+    def __getitem__(self, key: str):
+        return self.to_dict()[key]
+
+    def get(self, key: str, default=None):
+        return self.to_dict().get(key, default)
+
 def compute_gaussian_crps(y_true: np.ndarray, mu: np.ndarray, sigma: np.ndarray) -> float:
     """
-    Exact closed-form Continuous Ranked Probability Score (CRPS) for Gaussian predictive
-    distributions N(mu, sigma^2) (Gneiting & Raftery, 2007). Lower CRPS is better.
+    Compute closed-form Continuous Ranked Probability Score (CRPS) for Gaussian predictive
+    distributions N(mu, sigma^2).
+
+    Parameters
+    ----------
+    y_true : np.ndarray
+        Realized target observations.
+    mu : np.ndarray
+        Predictive distribution means.
+    sigma : np.ndarray
+        Predictive distribution standard deviations.
+
+    Returns
+    -------
+    float
+        Mean CRPS across observations (lower indicates sharper, better-calibrated forecasts).
+
+    References
+    ----------
+    Gneiting, T., & Raftery, A. E. (2007). Strictly Proper Scoring Rules, Prediction, and
+    Estimation. Journal of the American Statistical Association, 102(477), 359-378.
     """
     yt = np.asarray(y_true, dtype=float)
     m = np.asarray(mu, dtype=float)
@@ -14,13 +68,31 @@ def compute_gaussian_crps(y_true: np.ndarray, mu: np.ndarray, sigma: np.ndarray)
     crps = s * (z * (2.0 * norm.cdf(z) - 1.0) + 2.0 * norm.pdf(z) - (1.0 / np.sqrt(np.pi)))
     return float(np.mean(crps))
 
-def evaluate_interval_calibration(y_true: pd.Series, pred_df: pd.DataFrame, nominal_coverage: float = 0.90) -> dict:
+def evaluate_interval_calibration(
+    y_true: pd.Series,
+    pred_df: pd.DataFrame,
+    nominal_coverage: float = 0.90,
+) -> CalibrationResult:
+    """
+    Evaluate empirical prediction-interval coverage, sharpness, and probabilistic CRPS.
+
+    Parameters
+    ----------
+    y_true : pd.Series
+        Realized out-of-sample target series.
+    pred_df : pd.DataFrame
+        Forecast frame containing columns `y_pred`, `lower`, and `upper`.
+    nominal_coverage : float, default=0.90
+        Target nominal interval coverage probability.
+
+    Returns
+    -------
+    CalibrationResult
+        Typed calibration and accuracy summary dataclass.
+    """
     aligned = pd.DataFrame({"y": y_true}).join(pred_df[["y_pred", "lower", "upper"]], how="inner").dropna()
     if aligned.empty:
-        return {
-            "empirical_coverage": 0.0, "nominal_coverage": nominal_coverage,
-            "calibration_error": nominal_coverage, "mean_width": 0.0, "rmse": 0.0, "mae": 0.0, "crps": 0.0,
-        }
+        return CalibrationResult(0.0, float(nominal_coverage), float(nominal_coverage), 0.0, 0.0, 0.0, 0.0)
 
     inside = (aligned["y"] >= aligned["lower"]) & (aligned["y"] <= aligned["upper"])
     cov = float(inside.mean())
@@ -31,15 +103,15 @@ def evaluate_interval_calibration(y_true: pd.Series, pred_df: pd.DataFrame, nomi
 
     rmse = float(np.sqrt(np.mean((aligned["y"] - aligned["y_pred"]) ** 2)))
     mae = float(np.mean(np.abs(aligned["y"] - aligned["y_pred"])))
-    return {
-        "empirical_coverage": round(cov, 4),
-        "nominal_coverage": round(float(nominal_coverage), 4),
-        "calibration_error": round(abs(cov - nominal_coverage), 4),
-        "mean_width": round(width, 4),
-        "rmse": round(rmse, 4),
-        "mae": round(mae, 4),
-        "crps": round(crps_val, 4),
-    }
+    return CalibrationResult(
+        empirical_coverage=round(cov, 4),
+        nominal_coverage=round(float(nominal_coverage), 4),
+        calibration_error=round(abs(cov - nominal_coverage), 4),
+        mean_width=round(width, 4),
+        rmse=round(rmse, 4),
+        mae=round(mae, 4),
+        crps=round(crps_val, 4),
+    )
 
 def apply_conformal_recalibration(
     y_true: pd.Series,
@@ -47,6 +119,25 @@ def apply_conformal_recalibration(
     alpha: float = 0.10,
     min_calib: int = 20,
 ) -> pd.DataFrame:
+    """
+    Apply causal expanding split-conformal prediction interval calibration.
+
+    Parameters
+    ----------
+    y_true : pd.Series
+        Realized target observations.
+    pred_df : pd.DataFrame
+        Raw model forecast frame with `y_pred`, `lower`, and `upper`.
+    alpha : float, default=0.10
+        Miscoverage rate (0.10 corresponds to 90% nominal intervals).
+    min_calib : int, default=20
+        Minimum strictly historical out-of-sample residuals required before adjusting intervals.
+
+    Returns
+    -------
+    pd.DataFrame
+        Recalibrated forecast frame preserving strict causal ordering (`s < t`).
+    """
     out = pred_df.copy()
     aligned = pd.DataFrame({"y": y_true, "p": out["y_pred"]}).dropna()
     if len(aligned) <= min_calib:
