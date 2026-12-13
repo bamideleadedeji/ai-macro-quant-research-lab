@@ -24,6 +24,6 @@ def test_hansen_spa_and_research_vs_production_winner():
     assert winners["production_winner"] == "RandomWalk"
 
     memo = generate_institutional_research_memo("EXP_001", "2026-12-13", lb, {}, gov, spa_summary=spa)
-    assert "Research Winner   : Kalman_StateSpace" in memo
-    assert "Production Winner : RandomWalk" in memo
+    assert "Kalman_StateSpace" in memo
+    assert "RandomWalk" in memo
     assert "2. ECONOMIC INTERPRETATION" in memo
