@@ -8,7 +8,8 @@ def run_net_of_cost_backtest(
 ) -> tuple[pd.DataFrame, dict]:
     """
     Institutional net-of-cost backtest computing Annual Return, Volatility, Sharpe, Sortino,
-    Calmar, Max Drawdown, Ulcer Index, Tracking Error, Information Ratio & Hit Ratio vs 60/40.
+    Calmar, Max Drawdown, Ulcer Index, Tracking Error, Information Ratio, Hit Ratio,
+    95% Conditional VaR (CVaR), Upside/Downside Capture Ratios & Average Holding Period.
     """
     common = weights.index.intersection(asset_returns.index)
     W = weights.loc[common].fillna(0.0)
@@ -37,6 +38,9 @@ def run_net_of_cost_backtest(
         ulcer_idx = float(np.sqrt(np.mean((dd * 100.0) ** 2)))
         calmar = (ann_ret / max_dd) if max_dd > 1e-8 else 0.0
         hit_ratio = float((r > 0).mean() * 100.0)
+        var_95 = float(np.quantile(r, 0.05))
+        tail = r[r <= var_95]
+        cvar_95 = float(abs(tail.mean()) * 100.0) if not tail.empty else float(abs(var_95) * 100.0)
         return {
             "ann_return_pct": round(ann_ret * 100.0, 2),
             "ann_vol_pct": round(ann_vol * 100.0, 2),
@@ -46,20 +50,31 @@ def run_net_of_cost_backtest(
             "max_dd_pct": round(max_dd * 100.0, 2),
             "ulcer_index": round(ulcer_idx, 2),
             "hit_ratio_pct": round(hit_ratio, 1),
+            "cvar_95_daily_pct": round(cvar_95, 2),
         }
 
     tracking_err = float(active_ret.std(ddof=1) * np.sqrt(252))
     ann_active = float(active_ret.mean() * 252)
     info_ratio = (ann_active / tracking_err) if tracking_err > 1e-8 else 0.0
 
+    up_days = bench_ret > 0
+    dn_days = bench_ret < 0
+    up_capture = float((net_ret[up_days].mean() / bench_ret[up_days].mean()) * 100.0) if up_days.any() and abs(bench_ret[up_days].mean()) > 1e-8 else 100.0
+    dn_capture = float((net_ret[dn_days].mean() / bench_ret[dn_days].mean()) * 100.0) if dn_days.any() and abs(bench_ret[dn_days].mean()) > 1e-8 else 100.0
+    avg_turn = float(turnover.mean())
+    avg_hold_days = round(min(252.0, 1.0 / max(avg_turn, 1e-3)), 1)
+
     strat_m = _metrics(net_ret, eq_strat)
     strat_m["tracking_error_pct"] = round(tracking_err * 100.0, 2)
     strat_m["information_ratio"] = round(info_ratio, 2)
+    strat_m["upside_capture_pct"] = round(up_capture, 1)
+    strat_m["downside_capture_pct"] = round(dn_capture, 1)
+    strat_m["avg_holding_days"] = avg_hold_days
 
     summary = {
         "strategy": strat_m,
         "benchmark_60_40": _metrics(bench_ret, eq_bench),
-        "avg_daily_turnover_pct": round(float(turnover.mean() * 100.0), 2),
+        "avg_daily_turnover_pct": round(avg_turn * 100.0, 2),
     }
     curve = pd.DataFrame({
         "Strategy_Equity": eq_strat,
