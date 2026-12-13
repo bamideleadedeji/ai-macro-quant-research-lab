@@ -200,8 +200,8 @@ with t3:
         col_attr, col_str = st.columns(2)
         with col_attr:
             st.markdown("#### Additive Return Attribution (Reconciled)")
-            st.dataframe(decompose_portfolio_attribution(rp_w, etf_rets, cost_bps=cost_bps)
-            st.dataframe(compute_brinson_attribution(rp_w, etf_rets), use_container_width=True), use_container_width=True)
+            st.dataframe(decompose_portfolio_attribution(rp_w, etf_rets, cost_bps=cost_bps), use_container_width=True)
+            st.dataframe(compute_brinson_attribution(rp_w, etf_rets), use_container_width=True)
         with col_str:
             st.markdown("#### Canonical Macro Stress Tests")
             st.dataframe(run_macro_stress_tests(rp_w.iloc[-1].to_dict()), use_container_width=True)
