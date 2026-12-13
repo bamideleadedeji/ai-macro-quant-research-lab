@@ -1,6 +1,55 @@
 import numpy as np
 import pandas as pd
 
+def _bootstrap_metric_ci(
+    net_ret: pd.Series,
+    bench_ret: pd.Series,
+    n_boot: int = 250,
+    random_state: int = 42,
+) -> dict:
+    """Compute 95% block-bootstrap confidence intervals for Sharpe, Annual Return, Max DD & IR."""
+    r = net_ret.values
+    b = bench_ret.values
+    n = len(r)
+    if n < 20:
+        return {
+            "sharpe_ci_95": (0.0, 0.0),
+            "ann_ret_ci_95": (0.0, 0.0),
+            "max_dd_ci_95": (0.0, 0.0),
+            "ir_ci_95": (0.0, 0.0),
+        }
+    rng = np.random.default_rng(random_state)
+    sharpes, rets, mdds, irs = [], [], [], []
+    block = 5
+    n_blocks = max(1, n // block)
+    for _ in range(n_boot):
+        starts = rng.integers(0, max(1, n - block + 1), size=n_blocks)
+        idx = np.concatenate([np.arange(s, min(n, s + block)) for s in starts])[:n]
+        rb = r[idx]
+        bb = b[idx]
+        ar = float((1.0 + np.mean(rb)) ** 252 - 1.0)
+        av = float(np.std(rb, ddof=1) * np.sqrt(252))
+        sh = (ar / av) if av > 1e-8 else 0.0
+        eq = np.cumprod(1.0 + rb)
+        dd = float(np.abs(np.min((eq / np.maximum.accumulate(eq)) - 1.0)))
+        act = rb - bb
+        te = float(np.std(act, ddof=1) * np.sqrt(252))
+        ir = (float(np.mean(act) * 252) / te) if te > 1e-8 else 0.0
+        sharpes.append(sh)
+        rets.append(ar * 100.0)
+        mdds.append(dd * 100.0)
+        irs.append(ir)
+
+    def _ci(arr):
+        return (round(float(np.quantile(arr, 0.025)), 2), round(float(np.quantile(arr, 0.975)), 2))
+
+    return {
+        "sharpe_ci_95": _ci(sharpes),
+        "ann_ret_ci_95": _ci(rets),
+        "max_dd_ci_95": _ci(mdds),
+        "ir_ci_95": _ci(irs),
+    }
+
 def run_net_of_cost_backtest(
     weights: pd.DataFrame,
     asset_returns: pd.DataFrame,
@@ -9,7 +58,8 @@ def run_net_of_cost_backtest(
     """
     Institutional net-of-cost backtest computing Annual Return, Volatility, Sharpe, Sortino,
     Calmar, Max Drawdown, Ulcer Index, Tracking Error, Information Ratio, Hit Ratio,
-    95% Conditional VaR (CVaR), Upside/Downside Capture Ratios & Average Holding Period.
+    95% Conditional VaR (CVaR), Upside/Downside Capture Ratios, Average Holding Period,
+    and 95% Block-Bootstrap Confidence Intervals.
     """
     common = weights.index.intersection(asset_returns.index)
     W = weights.loc[common].fillna(0.0)
@@ -70,6 +120,7 @@ def run_net_of_cost_backtest(
     strat_m["upside_capture_pct"] = round(up_capture, 1)
     strat_m["downside_capture_pct"] = round(dn_capture, 1)
     strat_m["avg_holding_days"] = avg_hold_days
+    strat_m.update(_bootstrap_metric_ci(net_ret, bench_ret))
 
     summary = {
         "strategy": strat_m,
