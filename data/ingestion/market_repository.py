@@ -66,6 +66,23 @@ def _fallback_reproducible_etf_prices(tickers: list[str], start_date: str = "202
         data[sym] = p0 * np.exp(np.cumsum(rets))
     return pd.DataFrame(data, index=idx)
 
+def _fetch_stooq_etf_prices(tickers: list[str], start_date: str) -> pd.DataFrame | None:
+    frames = {}
+    for sym in tickers:
+        try:
+            url = f"https://stooq.com{sym.lower()}.us&i=d"
+            df = pd.read_csv(url)
+            if "Date" in df.columns and "Close" in df.columns and len(df) > 100:
+                df["Date"] = pd.to_datetime(df["Date"])
+                s = df.set_index("Date")["Close"].sort_index()
+                s = s[s.index >= pd.to_datetime(start_date)]
+                frames[sym] = s
+        except Exception:
+            return None
+    if len(frames) == len(tickers):
+        return pd.DataFrame(frames).dropna()
+    return None
+
 def get_market_dataset(
     tickers: list[str] | None = None,
     start_date: str = "2020-01-01",
@@ -98,6 +115,12 @@ def get_market_dataset(
                 source_used = "Yahoo_Finance_AdjClose"
         except Exception:
             raw_px = None
+
+    if raw_px is None and use_live_yahoo:
+        stooq_px = _fetch_stooq_etf_prices(syms, start_date)
+        if stooq_px is not None and len(stooq_px) > 100:
+            raw_px = stooq_px
+            source_used = "Stooq_Real_Historical_CSV"
 
     if raw_px is None:
         raw_px = _fallback_reproducible_etf_prices(syms, start_date=start_date, end_date=end_date or "2026-12-11")

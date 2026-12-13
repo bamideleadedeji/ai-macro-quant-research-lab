@@ -32,7 +32,9 @@ from portfolio.transaction_costs import run_net_of_cost_backtest
 from portfolio.attribution import decompose_portfolio_attribution, compute_brinson_attribution
 from portfolio.stress_testing import run_macro_stress_tests
 from explainability.feature_importance import compute_permutation_importance, compute_multi_horizon_importance
-from governance.model_registry import evaluate_model_governance
+from governance.model_registry import evaluate_model_governance, select_research_and_production_winners
+from validation.spa_reality_check import hansen_spa_test
+from portfolio.optimization import combine_forecasts_inverse_crps, run_transaction_cost_sensitivity
 from reporting.research_memo import generate_institutional_research_memo
 
 st.set_page_config(page_title="AI Macro & Yield Quant Research Lab", layout="wide")
@@ -205,6 +207,8 @@ with t3:
         with col_str:
             st.markdown("#### Canonical Macro Stress Tests")
             st.dataframe(run_macro_stress_tests(rp_w.iloc[-1].to_dict()), use_container_width=True)
+        st.markdown("#### Transaction-Cost Sensitivity Curve (0 bps to 20 bps Execution Friction)")
+        st.dataframe(run_transaction_cost_sensitivity(rp_w, etf_rets), use_container_width=True)
 
 with t4:
     st.subheader("Out-of-Sample Permutation Feature Attribution")
@@ -219,8 +223,14 @@ with t4:
 
 with t5:
     st.subheader("Institutional Model Governance Gate & Research Memorandum")
+    spa_res = hansen_spa_test(y_future, oos_preds)
+    win_res = select_research_and_production_winners(leaderboard, gov_df)
+    g1, g2, g3 = st.columns(3)
+    g1.metric("Research Winner (Lowest RMSE)", win_res["research_winner"])
+    g2.metric("Production Winner (Gov Cleared)", win_res["production_winner"])
+    g3.metric("Hansen SPA Reality Check", f"p = {spa_res['spa_p_value']:.4f}", delta=f"Stat: {spa_res['spa_stat']:.2f}")
     st.dataframe(gov_df, use_container_width=True)
     p_sum_memo = p_sum if 'p_sum' in locals() else {"strategy": {}, "benchmark_60_40": {}}
-    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT6", as_of_date, leaderboard, p_sum_memo, gov_df)
+    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT9", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res)
     st.download_button("Download Institutional Research Memo (.txt)", memo_txt, file_name=f"Research_Memo_{as_of_date}.txt")
     st.code(memo_txt, language="text")
