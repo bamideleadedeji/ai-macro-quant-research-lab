@@ -162,3 +162,64 @@ def save_governance_registry(registry_path: str, governance_df: pd.DataFrame) ->
     os.makedirs(os.path.dirname(registry_path) or ".", exist_ok=True)
     with open(registry_path, "w", encoding="utf-8") as f:
         json.dump(governance_df.to_dict(orient="records"), f, indent=2)
+
+MODEL_COMPLEXITY_SPECS = {
+    "RandomWalk":        (1,  "1 ms",   "Very Low", "Minimal"),
+    "ARIMA_111":         (3,  "4 ms",   "Low",      "Low"),
+    "VAR_YieldCurve":    (12, "6 ms",   "Low",      "Low"),
+    "Kalman_StateSpace": (4,  "7 ms",   "Medium",   "Low-Medium"),
+    "GJR_GARCH_t":       (5,  "18 ms",  "Medium",   "Medium"),
+    "Ridge_Macro":       (8,  "2 ms",   "Low",      "Low"),
+    "Bayesian_Ridge":    (9,  "5 ms",   "Medium",   "Low-Medium"),
+    "Bayesian_TVP":      (9,  "280 ms", "High",     "High (Drift Sensitivity)"),
+    "GBDT_Macro":        (150,"14 ms",  "High",     "High (Overfit Risk)"),
+}
+
+def build_model_complexity_table(leaderboard_df: pd.DataFrame) -> pd.DataFrame:
+    """Compare statistical RMSE against operational complexity, parameter count & deployment risk."""
+    rows = []
+    for _, r in leaderboard_df.iterrows():
+        m = str(r["Model"])
+        params, inf_ms, comp, risk = MODEL_COMPLEXITY_SPECS.get(m, (10, "10 ms", "Medium", "Medium"))
+        rows.append({
+            "Model": m,
+            "OOS_RMSE": round(float(r.get("RMSE", 0.0)), 4),
+            "Parameters": params,
+            "Inference_Latency": inf_ms,
+            "Complexity_Score": comp,
+            "Deployment_Risk": risk,
+        })
+    return pd.DataFrame(rows)
+
+def build_evidence_matrix(
+    leaderboard_df: pd.DataFrame,
+    governance_df: pd.DataFrame,
+    spa_summary: dict | None = None,
+) -> pd.DataFrame:
+    """Construct multi-criteria IC Evidence Matrix comparing Production vs. Research Winners."""
+    winners = select_research_and_production_winners(leaderboard_df, governance_df)
+    rw_name = winners["production_winner"]
+    res_name = winners["research_winner"]
+    spa = spa_summary or {}
+
+    def _row(m: str) -> pd.Series:
+        sub = leaderboard_df[leaderboard_df["Model"] == m]
+        return sub.iloc[0] if not sub.empty else pd.Series(dtype=float)
+
+    r_prod = _row(rw_name)
+    r_res = _row(res_name)
+    best_rmse = float(leaderboard_df["RMSE"].min()) if not leaderboard_df.empty else 0.0
+    best_mae = float(leaderboard_df["MAE"].min()) if "MAE" in leaderboard_df.columns and not leaderboard_df.empty else 0.0
+
+    def _mark(ok: bool) -> str:
+        return "PASS" if ok else "FAIL"
+
+    return pd.DataFrame([
+        {"Evidence_Criterion": "1. Lowest Point RMSE",        rw_name: _mark(float(r_prod.get("RMSE", 9)) <= best_rmse + 1e-6), res_name: _mark(float(r_res.get("RMSE", 9)) <= best_rmse + 1e-6)},
+        {"Evidence_Criterion": "2. Lowest Point MAE",         rw_name: _mark(float(r_prod.get("MAE", 9)) <= best_mae + 1e-6),   res_name: _mark(float(r_res.get("MAE", 9)) <= best_mae + 1e-6)},
+        {"Evidence_Criterion": "3. 90% Interval Calibration", rw_name: _mark(float(r_prod.get("Coverage_90pct", 0)) >= 0.75),     res_name: _mark(float(r_res.get("Coverage_90pct", 0)) >= 0.75)},
+        {"Evidence_Criterion": "4. Pairwise DM Edge (p<0.05)",rw_name: "BENCHMARK",                                              res_name: _mark(bool(r_res.get("Beats_RW_5pct", False)))},
+        {"Evidence_Criterion": "5. Hansen SPA Data-Snooping", rw_name: "BENCHMARK",                                              res_name: _mark(bool(spa.get("survives_data_snooping_5pct", False)))},
+        {"Evidence_Criterion": "6. Governance IC Approval",   rw_name: "APPROVED",                                               res_name: "RESEARCH_ONLY" if res_name != rw_name else "APPROVED"},
+    ])
+

@@ -66,6 +66,8 @@ def evaluate_production_monitoring(
         base_cal = evaluate_interval_calibration(base_df["y"], base_df[["y_pred", "lower", "upper"]])
         rec_cal = evaluate_interval_calibration(rec_df["y"], rec_df[["y_pred", "lower", "upper"]])
 
+        rmse_drift = round(rec_cal.rmse - base_cal.rmse, 4)
+        mae_drift = round(rec_cal.mae - base_cal.mae, 4)
         cov_drift = round(rec_cal.empirical_coverage - base_cal.empirical_coverage, 4)
         crps_drift = round(rec_cal.crps - base_cal.crps, 4)
         bias = round(float((rec_df["y_pred"] - rec_df["y"]).mean()), 4)
@@ -83,6 +85,8 @@ def evaluate_production_monitoring(
             "Model": m_name,
             "Baseline_Cov": base_cal.empirical_coverage,
             "Recent_Cov": rec_cal.empirical_coverage,
+            "Rolling_RMSE_Drift": rmse_drift,
+            "Rolling_MAE_Drift": mae_drift,
             "Coverage_Drift": cov_drift,
             "CRPS_Drift": crps_drift,
             "Forecast_Bias": bias,
