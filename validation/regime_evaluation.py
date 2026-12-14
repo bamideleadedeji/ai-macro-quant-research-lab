@@ -1,8 +1,8 @@
 """
-Validation Module: Regime-Conditional Performance & Sub-Period Stability Diagnostics
-====================================================================================
-Evaluates whether out-of-sample forecast accuracy and 90% interval calibration remain
-stable across macro regimes and across early vs. late sub-periods.
+Validation Module: Regime-Conditional Performance, Comparative Scorecard & Sub-Period Stability
+=============================================================================================
+Evaluates whether out-of-sample forecast accuracy, interval calibration, and portfolio Sharpe
+remain robust across distinct macroeconomic regimes and across early vs. late sub-periods.
 """
 import numpy as np
 import pandas as pd
@@ -37,11 +37,55 @@ def evaluate_regime_conditional_performance(
             })
     return pd.DataFrame(rows)
 
+def build_regime_comparative_scorecard(
+    y_true: pd.Series,
+    oos_preds: dict[str, pd.DataFrame],
+    regimes: pd.Series,
+    strategy_returns: pd.Series | None = None,
+) -> pd.DataFrame:
+    """
+    Builds a cross-regime matrix comparing RandomWalk RMSE, Kalman_StateSpace RMSE,
+    Bayesian_Ridge RMSE, and Strategy Sharpe across every observed macro regime.
+    """
+    base = pd.DataFrame({"y": y_true, "regime": regimes}).dropna()
+    if base.empty:
+        return pd.DataFrame()
+
+    rows = []
+    for reg, grp in base.groupby("regime"):
+        idx = grp.index
+        if len(idx) < 3:
+            continue
+
+        def _rmse_for(m_name: str) -> float | None:
+            pdf = oos_preds.get(m_name, pd.DataFrame())
+            if pdf.empty:
+                return None
+            al = pd.DataFrame({"y": grp["y"], "p": pdf["y_pred"]}).dropna()
+            if al.empty:
+                return None
+            return round(float(np.sqrt(np.mean((al["y"] - al["p"]) ** 2))), 4)
+
+        port_sharpe = 0.0
+        if strategy_returns is not None and not strategy_returns.empty:
+            r_sub = strategy_returns.reindex(idx).dropna()
+            if len(r_sub) >= 3 and r_sub.std(ddof=1) > 1e-8:
+                port_sharpe = round(float((r_sub.mean() * 252) / (r_sub.std(ddof=1) * np.sqrt(252))), 2)
+
+        rows.append({
+            "Macro_Regime": str(reg),
+            "OOS_Obs": len(idx),
+            "RandomWalk_RMSE": _rmse_for("RandomWalk"),
+            "Kalman_RMSE": _rmse_for("Kalman_StateSpace"),
+            "Bayesian_Ridge_RMSE": _rmse_for("Bayesian_Ridge"),
+            "Strategy_Sharpe": port_sharpe,
+        })
+    return pd.DataFrame(rows)
+
 def evaluate_subperiod_stability(
     y_true: pd.Series,
     oos_preds: dict[str, pd.DataFrame],
 ) -> pd.DataFrame:
-    """Compares First-Half vs. Second-Half OOS RMSE to measure structural stability."""
     rows = []
     for m_name, pdf in oos_preds.items():
         if pdf.empty:
