@@ -37,7 +37,7 @@ from explainability.feature_importance import compute_permutation_importance, co
 from explainability.forecast_attribution import decompose_forecast_change, compute_forecast_explainability_timeline
 from governance.model_registry import evaluate_model_governance, select_research_and_production_winners, build_model_complexity_table, build_evidence_matrix
 from validation.spa_reality_check import hansen_spa_test
-from validation.monitoring import evaluate_production_monitoring
+from validation.monitoring import evaluate_production_monitoring, compute_rolling_diagnostics, compute_pit_histogram_diagnostics
 from experiments.experiment_logger import log_experiment_record, query_experiment_registry
 from portfolio.optimization import combine_forecasts_inverse_crps, compare_forecast_combinations, run_transaction_cost_sensitivity, run_rebalance_frequency_sensitivity
 from reporting.research_memo import generate_institutional_research_memo
@@ -92,7 +92,8 @@ fisher_df = compute_fisher_real_yield_and_inflation(feats)
 trans_df = compute_transmission_channels(panel)
 regimes_df = classify_macro_regimes(feats)
 
-X_full = pd.concat([feats, ns_factors, tp_df[["acm_term_premium"]], trans_df], axis=1).dropna()
+pca_surp_df = compute_causal_yield_curve_pca_and_surprises(panel)
+X_full = pd.concat([feats, ns_factors, tp_df[["acm_term_premium"]], trans_df, pca_surp_df], axis=1).dropna()
 y_future = panel["DGS10"].shift(-horizon).reindex(X_full.index)
 
 @st.cache_data(ttl=3600, show_spinner="Running 7-Model Walk-Forward Econometric & ML Validation...")
@@ -151,6 +152,23 @@ with t2:
 
     st.subheader("Walk-Forward Out-of-Sample 9-Model Leaderboard (Diebold-Mariano & CRPS vs. Random Walk)")
     st.dataframe(leaderboard, use_container_width=True)
+
+    st.markdown("#### Version 2.0 Rolling Diagnostics, PIT Uniformity & Recursive DMA Posterior Weights")
+    sel_diag_m = st.selectbox("Select Model for Rolling Diagnostics & PIT Histogram", list(oos_preds.keys()), index=0)
+    if sel_diag_m in oos_preds and not oos_preds[sel_diag_m].empty and "RandomWalk" in oos_preds:
+        c_roll, c_pit = st.columns(2)
+        with c_roll:
+            r_diag = compute_rolling_diagnostics(y_future, oos_preds["RandomWalk"]["y_pred"], oos_preds[sel_diag_m], window=25)
+            if not r_diag.empty:
+                st.line_chart(r_diag)
+        with c_pit:
+            pit_df, pit_sum = compute_pit_histogram_diagnostics(y_future, oos_preds[sel_diag_m])
+            if not pit_df.empty:
+                st.caption(f"PIT Uniformity KS Stat: {pit_sum['ks_stat']} | p-value: {pit_sum['ks_p_value']} | Uniform Pass: {pit_sum['pit_uniform_pass']}")
+                st.bar_chart(pit_df.set_index("PIT_Bin"))
+    if not dma_weights_df.empty:
+        st.markdown("#### Recursive Dynamic Model Averaging (DMA) Posterior Model Weights")
+        st.area_chart(dma_weights_df)
 
     st.markdown("#### Forecast Combination Horse-Race (Equal-Weight vs. Inverse-CRPS vs. Bayesian Model Averaging)")
     ens_comp = compare_forecast_combinations(y_future, oos_preds, leaderboard, top_k=4)

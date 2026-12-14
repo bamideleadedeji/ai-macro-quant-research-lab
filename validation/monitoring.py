@@ -95,3 +95,76 @@ def evaluate_production_monitoring(
             "Monitor_Status": alert,
         })
     return pd.DataFrame(rows)
+
+def compute_rolling_diagnostics(
+    y_true: pd.Series,
+    y_bench: pd.Series,
+    pred_df: pd.DataFrame,
+    window: int = 25,
+) -> pd.DataFrame:
+    """Compute rolling out-of-sample RMSE, 90% empirical coverage, and rolling DM t-stat vs. RandomWalk."""
+    df = pd.DataFrame({
+        "y": y_true,
+        "b": y_bench,
+        "p": pred_df["y_pred"],
+        "lo": pred_df["lower"],
+        "hi": pred_df["upper"],
+    }).dropna()
+    if len(df) < window + 5:
+        return pd.DataFrame()
+
+    sq_err_c = (df["y"] - df["p"]) ** 2
+    sq_err_b = (df["y"] - df["b"]) ** 2
+    loss_diff = sq_err_c - sq_err_b
+    inside = ((df["y"] >= df["lo"]) & (df["y"] <= df["hi"])).astype(float)
+
+    roll_rmse = np.sqrt(sq_err_c.rolling(window).mean())
+    roll_cov = inside.rolling(window).mean()
+    roll_mean_d = loss_diff.rolling(window).mean()
+    roll_std_d = loss_diff.rolling(window).std(ddof=1).replace(0.0, np.nan)
+    roll_dm_t = (roll_mean_d / (roll_std_d / np.sqrt(window))).fillna(0.0)
+
+    return pd.DataFrame({
+        "Rolling_RMSE": roll_rmse,
+        "Rolling_Coverage_90pct": roll_cov,
+        "Rolling_DM_tStat": roll_dm_t,
+    }, index=df.index).dropna().round(4)
+
+def compute_pit_histogram_diagnostics(
+    y_true: pd.Series,
+    pred_df: pd.DataFrame,
+    nominal_coverage: float = 0.90,
+    n_bins: int = 10,
+) -> tuple[pd.DataFrame, dict]:
+    """
+    Compute Probability Integral Transform (PIT) decile histogram and Kolmogorov-Smirnov
+    uniformity test u_t = Phi((y_t - mu_t) / sigma_t) ~ Uniform(0, 1).
+    """
+    from scipy.stats import norm, kstest
+    df = pd.DataFrame({
+        "y": y_true,
+        "p": pred_df["y_pred"],
+        "lo": pred_df["lower"],
+        "hi": pred_df["upper"],
+    }).dropna()
+    if len(df) < 15:
+        return pd.DataFrame(), {"ks_stat": 0.0, "ks_p_value": 1.0, "pit_uniform_pass": True}
+
+    z = float(norm.ppf(1.0 - (1.0 - nominal_coverage) / 2.0))
+    sigma = np.maximum((df["hi"].values - df["lo"].values) / (2.0 * z), 1e-4)
+    u = norm.cdf((df["y"].values - df["p"].values) / sigma)
+    counts, edges = np.histogram(u, bins=n_bins, range=(0.0, 1.0))
+    rel_freq = counts / len(u)
+    hist_df = pd.DataFrame({
+        "PIT_Bin": [f"{edges[i]:.1f}-{edges[i+1]:.1f}" for i in range(n_bins)],
+        "Empirical_Density": np.round(rel_freq, 3),
+        "Ideal_Uniform": round(1.0 / n_bins, 3),
+    })
+    ks_res = kstest(u, "uniform")
+    summary = {
+        "ks_stat": round(float(ks_res.statistic), 4),
+        "ks_p_value": round(float(ks_res.pvalue), 4),
+        "pit_uniform_pass": bool(ks_res.pvalue >= 0.05),
+    }
+    return hist_df, summary
+
