@@ -13,7 +13,7 @@ from economics.yield_curve import extract_nelson_siegel_factors
 from economics.term_premium import decompose_term_premium
 from economics.inflation_model import compute_fisher_real_yield_and_inflation
 from economics.transmission_mechanisms import compute_transmission_channels
-from economics.scenario_engine import simulate_macro_scenarios
+from economics.scenario_engine import simulate_macro_scenarios, evaluate_historical_episode_case_studies
 from economics.economic_regimes import classify_macro_regimes
 from models.baseline.random_walk import RandomWalkForecaster
 from models.baseline.arima import ARIMAForecaster
@@ -33,9 +33,11 @@ from portfolio.transaction_costs import run_net_of_cost_backtest
 from portfolio.attribution import decompose_portfolio_attribution, compute_brinson_attribution
 from portfolio.stress_testing import run_macro_stress_tests
 from explainability.feature_importance import compute_permutation_importance, compute_multi_horizon_importance
+from explainability.forecast_attribution import decompose_forecast_change, compute_forecast_explainability_timeline
 from governance.model_registry import evaluate_model_governance, select_research_and_production_winners
 from validation.spa_reality_check import hansen_spa_test
 from validation.monitoring import evaluate_production_monitoring
+from experiments.experiment_logger import log_experiment_record, query_experiment_registry
 from portfolio.optimization import combine_forecasts_inverse_crps, compare_forecast_combinations, run_transaction_cost_sensitivity
 from reporting.research_memo import generate_institutional_research_memo
 
@@ -220,6 +222,8 @@ with t3:
             st.markdown("#### Policy Rate-Shock & Macro Scenario Engine")
             beta_now = float(trans_df['monetary_passthrough_beta'].iloc[-1]) if 'monetary_passthrough_beta' in trans_df.columns else 0.65
             st.dataframe(simulate_macro_scenarios(float(panel['DGS10'].iloc[-1]), beta_now, rp_w.iloc[-1].to_dict()), use_container_width=True)
+            st.markdown("#### Historical Macro Crisis Case Studies (2020 COVID & 2022 Fed Inflation Shock)")
+            st.dataframe(evaluate_historical_episode_case_studies(rp_w.iloc[-1].to_dict()), use_container_width=True)
             st.dataframe(run_macro_stress_tests(rp_w.iloc[-1].to_dict()), use_container_width=True)
         st.markdown("#### Transaction-Cost Sensitivity Curve (0 bps to 20 bps Execution Friction)")
         st.dataframe(run_transaction_cost_sensitivity(rp_w, etf_rets), use_container_width=True)
@@ -234,6 +238,12 @@ with t4:
     st.markdown("#### Feature Importance Across Forecasting Horizons (1d, 5d, 21d, 63d)")
     mh_df = compute_multi_horizon_importance(lambda: RidgeMacroForecaster(target_level_col="dgs10_level"), X_full, panel["DGS10"], horizons=[1, 5, 21, 63], n_repeats=3)
     st.dataframe(mh_df, use_container_width=True)
+    st.markdown("#### Why Today's Yield Forecast Changed (Step-Over-Step Macro Attribution & 30-Day Timeline)")
+    r_fit = RidgeMacroForecaster(target_level_col="dgs10_level").fit(X_full.iloc[:-2], panel["DGS10"].shift(-horizon).reindex(X_full.index).iloc[:-2].fillna(panel["DGS10"].iloc[-1]))
+    st.dataframe(decompose_forecast_change(r_fit, X_full), use_container_width=True)
+    tl_attr = compute_forecast_explainability_timeline(r_fit, X_full, lookback_days=25)
+    if not tl_attr.empty:
+        st.line_chart(tl_attr)
 
 with t5:
     st.subheader("Institutional Model Governance Gate & Research Memorandum")

@@ -70,3 +70,24 @@ def simulate_macro_scenarios(
             "Excess_Shock_Alpha_Pct": round((port_ret - bench_ret) * 100.0, 2),
         })
     return pd.DataFrame(rows)
+
+def evaluate_historical_episode_case_studies(current_weights: dict[str, float]) -> pd.DataFrame:
+    """Evaluates Risk-Parity vs. 60/40 behavior across canonical historical macro crises."""
+    episodes = [
+        ("2020 Q1 COVID-19 Liquidity Shock", "DEFLATIONARY_RISK_OFF", {"SPY": -0.196, "TLT": 0.205, "IEF": 0.088, "SHY": 0.015, "GLD": 0.039}),
+        ("2022 Fed +425 bps Inflation Tightening", "STAGFLATION_PRESSURE", {"SPY": -0.182, "TLT": -0.312, "IEF": -0.151, "SHY": -0.038, "GLD": -0.008}),
+        ("2023 Q4 Disinflation Soft-Landing Pivot", "GOLDILOCKS_DISINFLATION", {"SPY": 0.116, "TLT": 0.128, "IEF": 0.064, "SHY": 0.014, "GLD": 0.114}),
+    ]
+    rows = []
+    for ep_name, regime_tag, realized in episodes:
+        strat_r = sum(float(current_weights.get(k, 0.0)) * v for k, v in realized.items())
+        bench_r = 0.60 * realized["SPY"] + 0.40 * realized["IEF"]
+        rows.append({
+            "Historical_Episode": ep_name,
+            "Dominant_Regime": regime_tag,
+            "Strategy_Return_Pct": round(strat_r * 100.0, 2),
+            "Bench_60_40_Return_Pct": round(bench_r * 100.0, 2),
+            "Crisis_Alpha_Pct": round((strat_r - bench_r) * 100.0, 2),
+        })
+    return pd.DataFrame(rows)
+
