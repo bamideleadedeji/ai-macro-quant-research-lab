@@ -14,7 +14,26 @@ DEFAULT_ARCHIVE_PATH = "experiments/experiment_registry.json"
 
 def compute_config_hash(config_dict: dict) -> str:
     payload = json.dumps(config_dict, sort_keys=True, default=str).encode("utf-8")
-    return hashlib.sha256(payload).hexdigest()
+    return hashlib.sha256(payload).hexdigest()[:12]
+
+def log_experiment_run(
+    log_path: str,
+    experiment_id: str,
+    config: dict,
+    leaderboard_df: pd.DataFrame,
+    leakage_passed: bool = True,
+) -> dict:
+    os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
+    rec = {
+        "experiment_id": experiment_id,
+        "config_hash": compute_config_hash(config),
+        "leakage_audit_passed": bool(leakage_passed),
+        "best_model": str(leaderboard_df.sort_values("RMSE").iloc[0]["Model"]) if not leaderboard_df.empty else "None",
+        "logged_utc": datetime.now(timezone.utc).isoformat(),
+    }
+    with open(log_path, "w", encoding="utf-8") as f:
+        json.dump(rec, f, indent=2)
+    return rec
 
 def log_experiment_record(
     record: dict,
@@ -47,22 +66,6 @@ def log_experiment_record(
     with open(archive_path, "w", encoding="utf-8") as f:
         json.dump(records, f, indent=2)
     return pd.DataFrame(records)
-
-def log_experiment(*args, **kwargs):
-    """Backward-compatible experiment logger supporting both dict and legacy positional/keyword signatures."""
-    if len(args) == 1 and isinstance(args[0], dict):
-        return log_experiment_record(args[0], archive_path=kwargs.get("archive_path", DEFAULT_ARCHIVE_PATH))
-    log_dir = kwargs.get("log_dir") or (args[0] if len(args) > 0 and isinstance(args[0], str) and ("/" in args[0] or "\\" in args[0] or "tmp" in args[0].lower()) else "experiments/logs")
-    exp_id = kwargs.get("experiment_id") or (args[1] if len(args) > 1 else (args[0] if len(args) > 0 else "EXP_LEGACY"))
-    os.makedirs(log_dir, exist_ok=True)
-    out_file = os.path.join(log_dir, f"{exp_id}.json")
-    payload = {"experiment_id": exp_id, "logged_utc": datetime.now(timezone.utc).isoformat()}
-    for k, v in kwargs.items():
-        if k != "log_dir":
-            payload[k] = v.to_dict(orient="records") if isinstance(v, pd.DataFrame) else v
-    with open(out_file, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2, default=str)
-    return out_file
 
 def query_experiment_registry(
     archive_path: str = DEFAULT_ARCHIVE_PATH,
