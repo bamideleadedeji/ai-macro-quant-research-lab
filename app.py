@@ -26,7 +26,7 @@ from models.econometric.bayesian_tvp import BayesianRidgeModel, TVPModel
 from models.model_cards import get_model_cards_df
 from validation.walk_forward import run_walk_forward_validation
 from validation.forecast_diagnostics import mincer_zarnowitz_test, clark_west_test, giacomini_white_test
-from validation.regime_evaluation import evaluate_regime_conditional_performance, evaluate_subperiod_stability
+from validation.regime_evaluation import evaluate_regime_conditional_performance, build_regime_comparative_scorecard, evaluate_subperiod_stability
 from portfolio.allocation import generate_validated_weights
 from portfolio.risk_budget import apply_risk_parity_vol_target
 from portfolio.transaction_costs import run_net_of_cost_backtest
@@ -179,6 +179,11 @@ with t2:
     if diag_rows:
         st.dataframe(pd.DataFrame(diag_rows), use_container_width=True)
 
+    st.markdown("#### Regime-by-Regime Comparative Scorecard (RandomWalk vs. Kalman vs. Bayesian Ridge & Sharpe)")
+    reg_sc_df = build_regime_comparative_scorecard(y_future, oos_preds, regimes_df["macro_regime"])
+    if not reg_sc_df.empty:
+        st.dataframe(reg_sc_df, use_container_width=True)
+
     st.markdown("#### Regime-Conditional Forecast Performance & Sub-Period Stability")
     c_reg, c_stab = st.columns(2)
     with c_reg:
@@ -246,6 +251,6 @@ with t5:
     p_sum_memo = p_sum if 'p_sum' in locals() else {"strategy": {}, "benchmark_60_40": {}}
     ds_sha = mkt_ds['metadata']['checksum_sha256'] if 'mkt_ds' in locals() else 'N/A'
     attr_memo = decompose_portfolio_attribution(rp_w, etf_rets, cost_bps=cost_bps) if 'rp_w' in locals() else None
-    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_SPRINT13", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo)
+    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_V1_1", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo, regime_scorecard_df=reg_sc_df if 'reg_sc_df' in locals() else None)
     st.download_button("Download Institutional Research Memo (.txt)", memo_txt, file_name=f"Research_Memo_{as_of_date}.txt")
     st.code(memo_txt, language="text")

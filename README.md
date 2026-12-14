@@ -1,6 +1,6 @@
 # Institutional AI Macro & Yield Forecasting Research Platform
 
-**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 27/27 Passing
+**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 29/29 Passing
 
 ## Executive Summary
 End-to-end institutional macro and yield research platform enforcing ALFRED point-in-time vintage rules (`release_date <= as_of_date`), fixed-income economic theory, 7-model walk-forward validation, Diebold-Mariano significance tests, risk-parity portfolio construction, permutation explainability, and model governance.
@@ -68,3 +68,7 @@ End-to-end institutional macro and yield research platform enforcing ALFRED poin
 ## Sprint 13 Additions
 - **Macro Scenario & Rate-Shock Engine:** Simulates Fed +200 bps hikes, +3.0% inflation surges, +100 bps term-premium widening & yield-curve inversions (`economics/scenario_engine.py`).
 - **Economic Depth & Bootstrap CIs:** 95% block-bootstrap confidence intervals on Sharpe/Return/MaxDD/IR, Statistical vs. Economic Significance bridge, Why Random Walk Wins, Institutional Limitations & Future Research Agenda.
+
+## Edition v1.1 Additions
+- **Economic Alpha vs. Implementation Attribution:** Separates Carry, Duration, and Macro Rotation from Transaction Costs, Cash Drag, and T+1 Execution Timing.
+- **Regime Scorecard, Research Confidence & Appendices:** Cross-regime RMSE/Sharpe scorecard, 5-dimension Research Confidence Assessment, and Technical Appendices A-D.
