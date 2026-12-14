@@ -163,7 +163,8 @@ with t2:
         oos_preds["Recursive_DMA"] = dma_fc
         dma_cal = evaluate_interval_calibration(y_future, dma_fc)
         al_dma = pd.DataFrame({"y": y_future, "rw": oos_preds["RandomWalk"]["y_pred"], "dma": dma_fc["y_pred"]}).dropna()
-        dm_s, dm_p, _ = diebold_mariano_test(al_dma["y"].values, al_dma["dma"].values, al_dma["rw"].values, horizon=horizon) if len(al_dma) >= 10 else (0.0, 1.0)
+        dm_res = diebold_mariano_test(al_dma["y"].values, al_dma["dma"].values, al_dma["rw"].values, horizon=horizon) if len(al_dma) >= 10 else (0.0, 1.0)
+    dm_s, dm_p = float(dm_res[0]), float(dm_res[1])
         dma_row = pd.DataFrame([{
             "Model": "Recursive_DMA",
             "OOS_Samples": len(al_dma),
