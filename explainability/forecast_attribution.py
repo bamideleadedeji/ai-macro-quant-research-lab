@@ -22,14 +22,14 @@ def decompose_forecast_change(
     fitted_ridge: RidgeMacroForecaster,
     X_features: pd.DataFrame,
 ) -> pd.DataFrame:
-    if len(X_features) < 2 or not hasattr(fitted_ridge, "ridge_"):
+    if len(X_features) < 2 or not hasattr(fitted_ridge, "model_"):
         return pd.DataFrame()
 
     cols = fitted_ridge.feature_cols_
     X_pair = X_features[cols].iloc[-2:].fillna(0.0)
     Xs = fitted_ridge.scaler_.transform(X_pair.values)
     dx_std = Xs[1] - Xs[0]
-    coefs = fitted_ridge.ridge_.coef_
+    coefs = fitted_ridge.model_.coef_
 
     base_change = float(X_pair[fitted_ridge.target_level_col].iloc[1] - X_pair[fitted_ridge.target_level_col].iloc[0])
     total_pred = fitted_ridge.predict_with_intervals(X_pair)["y_pred"]
@@ -73,12 +73,12 @@ def compute_forecast_explainability_timeline(
     lookback_days: int = 30,
 ) -> pd.DataFrame:
     """Builds a multi-date timeline of daily forecast revisions (bps) by macro factor."""
-    if len(X_features) < 5 or not hasattr(fitted_ridge, "ridge_"):
+    if len(X_features) < 5 or not hasattr(fitted_ridge, "model_"):
         return pd.DataFrame()
     sub = X_features[fitted_ridge.feature_cols_].tail(lookback_days + 1).fillna(0.0)
     Xs = fitted_ridge.scaler_.transform(sub.values)
     dX = np.diff(Xs, axis=0)
-    coefs = fitted_ridge.ridge_.coef_
+    coefs = fitted_ridge.model_.coef_
     base_idx = fitted_ridge.feature_cols_.index(fitted_ridge.target_level_col)
     base_diff = np.diff(sub[fitted_ridge.target_level_col].values)
 
