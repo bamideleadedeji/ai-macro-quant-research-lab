@@ -4,7 +4,7 @@ import pandas as pd
 def _bootstrap_metric_ci(
     net_ret: pd.Series,
     bench_ret: pd.Series,
-    n_boot: int = 250,
+    n_boot: int = 1000,
     random_state: int = 42,
 ) -> dict:
     """Compute 95% block-bootstrap confidence intervals for Sharpe, Annual Return, Max DD & IR."""

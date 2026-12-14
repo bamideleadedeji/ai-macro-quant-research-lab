@@ -23,7 +23,7 @@ def hansen_spa_test(
     y_true: pd.Series,
     oos_preds: dict[str, pd.DataFrame],
     benchmark_name: str = "RandomWalk",
-    n_bootstrap: int = 300,
+    n_bootstrap: int = 1000,
     random_state: int = 42,
 ) -> dict:
     bench_df = oos_preds.get(benchmark_name, pd.DataFrame())
