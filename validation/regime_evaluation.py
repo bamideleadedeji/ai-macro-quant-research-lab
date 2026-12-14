@@ -42,10 +42,11 @@ def build_regime_comparative_scorecard(
     oos_preds: dict[str, pd.DataFrame],
     regimes: pd.Series,
     strategy_returns: pd.Series | None = None,
+    macro_context: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """
     Builds a cross-regime matrix comparing RandomWalk RMSE, Kalman_StateSpace RMSE,
-    Bayesian_Ridge RMSE, and Strategy Sharpe across every observed macro regime.
+    Bayesian_Ridge RMSE, Strategy Sharpe & macro fundamentals across observed regimes.
     """
     base = pd.DataFrame({"y": y_true, "regime": regimes}).dropna()
     if base.empty:
@@ -72,14 +73,25 @@ def build_regime_comparative_scorecard(
             if len(r_sub) >= 3 and r_sub.std(ddof=1) > 1e-8:
                 port_sharpe = round(float((r_sub.mean() * 252) / (r_sub.std(ddof=1) * np.sqrt(252))), 2)
 
-        rows.append({
+        row_dict = {
             "Macro_Regime": str(reg),
             "OOS_Obs": len(idx),
             "RandomWalk_RMSE": _rmse_for("RandomWalk"),
             "Kalman_RMSE": _rmse_for("Kalman_StateSpace"),
             "Bayesian_Ridge_RMSE": _rmse_for("Bayesian_Ridge"),
             "Strategy_Sharpe": port_sharpe,
-        })
+        }
+        if macro_context is not None and not macro_context.empty:
+            mc = macro_context.reindex(idx)
+            if "DGS10" in mc.columns:
+                row_dict["Avg_10Y_Yield_Pct"] = round(float(mc["DGS10"].mean()), 2)
+            if "acm_term_premium" in mc.columns:
+                row_dict["Avg_Term_Prem_Pct"] = round(float(mc["acm_term_premium"].mean()), 2)
+            if "fisher_real_yield_10y" in mc.columns:
+                row_dict["Avg_Real_Yield_Pct"] = round(float(mc["fisher_real_yield_10y"].mean()), 2)
+            if "recession_prob_12m" in mc.columns:
+                row_dict["Avg_Recession_Prob_Pct"] = round(float(mc["recession_prob_12m"].mean() * 100.0), 1)
+        rows.append(row_dict)
     return pd.DataFrame(rows)
 
 def evaluate_subperiod_stability(

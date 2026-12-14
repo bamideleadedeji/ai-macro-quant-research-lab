@@ -102,6 +102,15 @@ class GovernanceDecisionEngine:
             return "CONDITIONAL_APPROVAL", pros, cons, "Strong point accuracy; apply conformal variance recalibration before live sizing."
         return "REJECTED_FOR_PRODUCTION", pros, cons, "Retain in research sandbox; insufficient out-of-sample edge over benchmark."
 
+def classify_confidence_tier(score: float) -> str:
+    if score >= 90.0:
+        return "90-100: Production Approved"
+    if score >= 80.0:
+        return "80-89: Research Only"
+    if score >= 70.0:
+        return "70-79: Development"
+    return "Below 70: Retire / Redesign"
+
 class GovernanceReporter:
     """Generates tabular IC governance reports and persists immutable JSON registries."""
 
@@ -121,6 +130,7 @@ class GovernanceReporter:
             rows.append({
                 "Model": str(r["Model"]),
                 "Confidence_Score": score,
+                "Confidence_Tier": classify_confidence_tier(score),
                 "Governance_Status": status,
                 "Pros": "; ".join(pros) if pros else "None",
                 "Cons": "; ".join(cons) if cons else "None",
