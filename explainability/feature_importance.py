@@ -57,3 +57,30 @@ def compute_multi_horizon_importance(
         return pd.DataFrame(columns=["Feature", "Horizon_Days", "RMSE_Increase"])
     long_df = pd.concat(frames, ignore_index=True)
     return long_df.pivot(index="Feature", columns="Horizon_Days", values="RMSE_Increase").fillna(0.0).reset_index()
+
+def evaluate_feature_importance_stability(
+    model_factory,
+    X: pd.DataFrame,
+    y_future: pd.Series,
+    n_repeats: int = 3,
+) -> pd.DataFrame:
+    """Measure First-Half vs. Second-Half feature importance rank stability and top persistent drivers."""
+    valid = pd.DataFrame({"y": y_future}).join(X, how="inner").dropna()
+    if len(valid) < 80:
+        return pd.DataFrame()
+    mid = len(valid) // 2
+    s1 = valid.iloc[:mid]
+    s2 = valid.iloc[mid:]
+    sp1 = int(len(s1) * 0.7)
+    sp2 = int(len(s2) * 0.7)
+
+    m1 = model_factory().fit(s1[X.columns].iloc[:sp1], s1["y"].iloc[:sp1])
+    m2 = model_factory().fit(s2[X.columns].iloc[:sp2], s2["y"].iloc[:sp2])
+    imp1 = compute_permutation_importance(m1, s1[X.columns].iloc[sp1:], s1["y"].iloc[sp1:], n_repeats=n_repeats).set_index("Feature")["RMSE_Increase"]
+    imp2 = compute_permutation_importance(m2, s2[X.columns].iloc[sp2:], s2["y"].iloc[sp2:], n_repeats=n_repeats).set_index("Feature")["RMSE_Increase"]
+
+    comp = pd.DataFrame({"First_Half_Imp": imp1, "Second_Half_Imp": imp2}).fillna(0.0)
+    comp["Mean_Importance"] = (comp["First_Half_Imp"] + comp["Second_Half_Imp"]) / 2.0
+    comp["Importance_Drift"] = (comp["Second_Half_Imp"] - comp["First_Half_Imp"]).abs()
+    return comp.sort_values("Mean_Importance", ascending=False).reset_index().round(5)
+
