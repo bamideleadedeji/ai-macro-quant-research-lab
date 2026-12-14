@@ -163,6 +163,18 @@ def generate_institutional_research_memo(
         "   Model Registry Version : v2.3 (Edition v1.3 IC Scorecard & Evidence Matrix)",
         "   Research Constitution  : research/INSTITUTIONAL_RESEARCH_MANUAL.md (Notes 01-08)",
         f"   Execution Timestamp    : {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}",
+        "",
+        "TECHNICAL APPENDICES",
+        "  Appendix A - Statistical Test & Relative Improvement Formula:",
+        "    Relative RMSE Gain (%) = ((RMSE_RandomWalk - RMSE_Challenger) / RMSE_RandomWalk) * 100.",
+        "    Diebold-Mariano uses Newey-West HAC variance; Hansen SPA uses stationary bootstrap (B=1000).",
+        "  Appendix B - 7-Pillar Governance Confidence Formula (0-100):",
+        "    Score = 20% PIT + 20% Calibration + 15% RMSE + 15% DM + 10% Stability + 10% Interp + 10% Readiness.",
+        "  Appendix C - Model Registry & Retirement Rules:",
+        "    Production demotion triggers automatically if rolling 63d coverage < 70% or PSI > 0.25.",
+        "  Appendix D - Research Notes Timeline:",
+        "    Note 01 (ACM Term Premium) -> Note 02 (Kalman vs NS) -> Note 03 (Regime Eval) -> Note 04 (Conformal)",
+        "    -> Note 05 (Governance) -> Note 06 (Bayesian & ETF) -> Note 07 (Drift) -> Note 08 (Economic Value).",
         "========================================================================",
     ]
     return chr(10).join(lines)

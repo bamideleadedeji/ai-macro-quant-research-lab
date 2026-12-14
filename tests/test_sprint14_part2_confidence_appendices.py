@@ -9,7 +9,7 @@ def test_research_confidence_and_technical_appendices():
     ])
     gov = evaluate_model_governance(lb, leakage_passed=True)
     memo = generate_institutional_research_memo("EXP_V1_1", "2026-12-14", lb, {}, gov)
-    assert "RESEARCH CONFIDENCE ASSESSMENT" in memo
+    assert "RESEARCH CONFIDENCE & 7-LEVEL RESEARCH MATURITY SCALE" in memo
     assert "TECHNICAL APPENDICES" in memo
     assert "Appendix A - Statistical Test & Relative Improvement Formula:" in memo
     assert "Appendix D - Research Notes Timeline:" in memo
