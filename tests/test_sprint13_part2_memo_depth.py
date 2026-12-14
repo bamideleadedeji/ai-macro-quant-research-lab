@@ -10,6 +10,6 @@ def test_memo_economic_significance_limitations_and_future_agenda():
     gov = evaluate_model_governance(lb, leakage_passed=True)
     memo = generate_institutional_research_memo("EXP_001", "2026-12-13", lb, {}, gov)
     assert "STATISTICAL SIGNIFICANCE VS. ECONOMIC SIGNIFICANCE" in memo
-    assert "Why Random Walk Wins" in memo
+    assert "Why Random Walk Is Difficult to Beat" in memo
     assert "6. RESEARCH RISK REGISTER & INSTITUTIONAL LIMITATIONS" in memo
     assert "7. ACADEMIC BENCHMARK LITERATURE" in memo
