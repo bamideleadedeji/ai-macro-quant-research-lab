@@ -239,9 +239,10 @@ with t4:
     mh_df = compute_multi_horizon_importance(lambda: RidgeMacroForecaster(target_level_col="dgs10_level"), X_full, panel["DGS10"], horizons=[1, 5, 21, 63], n_repeats=3)
     st.dataframe(mh_df, use_container_width=True)
     st.markdown("#### Why Today's Yield Forecast Changed (Step-Over-Step Macro Attribution & 30-Day Timeline)")
-    r_fit = RidgeMacroForecaster(target_level_col="dgs10_level").fit(X_full.iloc[:-2], panel["DGS10"].shift(-horizon).reindex(X_full.index).iloc[:-2].fillna(panel["DGS10"].iloc[-1]))
-    st.dataframe(decompose_forecast_change(r_fit, X_full), use_container_width=True)
-    tl_attr = compute_forecast_explainability_timeline(r_fit, X_full, lookback_days=25)
+    attr_change_df = decompose_forecast_change(ridge_m, X_full)
+    if not attr_change_df.empty:
+        st.dataframe(attr_change_df, use_container_width=True)
+    tl_attr = compute_forecast_explainability_timeline(ridge_m, X_full, lookback_days=25)
     if not tl_attr.empty:
         st.line_chart(tl_attr)
 
