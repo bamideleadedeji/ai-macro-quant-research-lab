@@ -156,6 +156,27 @@ with t2:
     st.subheader("Walk-Forward Out-of-Sample 9-Model Leaderboard (Diebold-Mariano & CRPS vs. Random Walk)")
     st.dataframe(leaderboard, use_container_width=True)
 
+    dma_fc, dma_weights_df = run_recursive_dynamic_model_averaging(y_future, oos_preds, forgetting_alpha=0.95)
+    if not dma_fc.empty and "RandomWalk" in oos_preds and not oos_preds["RandomWalk"].empty:
+        from validation.calibration import evaluate_interval_calibration
+        from validation.statistical_tests import diebold_mariano_test
+        oos_preds["Recursive_DMA"] = dma_fc
+        dma_cal = evaluate_interval_calibration(y_future, dma_fc)
+        al_dma = pd.DataFrame({"y": y_future, "rw": oos_preds["RandomWalk"]["y_pred"], "dma": dma_fc["y_pred"]}).dropna()
+        dm_s, dm_p = diebold_mariano_test(al_dma["y"] - al_dma["rw"], al_dma["y"] - al_dma["dma"], horizon=horizon) if len(al_dma) >= 10 else (0.0, 1.0)
+        dma_row = pd.DataFrame([{
+            "Model": "Recursive_DMA",
+            "OOS_Samples": len(al_dma),
+            "RMSE": dma_cal.rmse,
+            "MAE": dma_cal.mae,
+            "CRPS": dma_cal.crps,
+            "Coverage_90pct": dma_cal.empirical_coverage,
+            "DM_Stat_vs_RW": round(float(dm_s), 4),
+            "DM_p_value": round(float(dm_p), 4),
+            "Beats_RW_5pct": bool(dm_s < 0.0 and dm_p < 0.05),
+        }])
+        leaderboard = pd.concat([leaderboard, dma_row], ignore_index=True).sort_values("RMSE").reset_index(drop=True)
+
     st.markdown("#### Version 2.0 Rolling Diagnostics, PIT Uniformity & Recursive DMA Posterior Weights")
     sel_diag_m = st.selectbox("Select Model for Rolling Diagnostics & PIT Histogram", list(oos_preds.keys()), index=0)
     if sel_diag_m in oos_preds and not oos_preds[sel_diag_m].empty and "RandomWalk" in oos_preds:
