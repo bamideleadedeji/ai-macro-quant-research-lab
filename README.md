@@ -1,6 +1,6 @@
 # Institutional AI Macro & Yield Forecasting Research Platform
 
-**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 39/39 Passing
+**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 40/40 Passing
 
 ## Executive Summary
 End-to-end institutional macro and yield research platform enforcing ALFRED point-in-time vintage rules (`release_date <= as_of_date`), fixed-income economic theory, 7-model walk-forward validation, Diebold-Mariano significance tests, risk-parity portfolio construction, permutation explainability, and model governance.
@@ -99,3 +99,7 @@ End-to-end institutional macro and yield research platform enforcing ALFRED poin
 
 ## Edition v1.7 Additions
 - **Scientific vs. Operational Governance Split:** Separates `Scientific_Score` (75 pts) from `Operational_Score` (25 pts) under `Governance Confidence Score`, adds `Winning_Model` to the Regime Scorecard, justifies the `>4.0%` breakeven RMSE hurdle & closes with `FINAL INVESTMENT COMMITTEE RECOMMENDATION`.
+
+## Version 2.0 Phase 1 Additions
+- **v1.7 Memorandum Baseline Freeze:** Locks `Scientific_Validation_Score` (75 pts), `Operational_Readiness_Score` (25 pts), Governance Score Taxonomy Glossary, Monte Carlo Breakeven Hurdle derivation, Model Governance Timeline & Appendix E.
+- **Recursive Dynamic Model Averaging (DMA) & Causal PCA:** Implements Raftery et al. (2010) adaptive Bayesian model combination (`models/machine_learning/dynamic_model_averaging.py`) and strictly causal expanding-window Yield-Curve PCA + Macro Surprise Index (`economics/yield_curve.py`).

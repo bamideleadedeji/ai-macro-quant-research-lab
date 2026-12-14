@@ -16,11 +16,11 @@ def _get_git_commit_short() -> str:
 
 def get_longitudinal_governance_history(current_research_winner: str, current_prod_winner: str) -> pd.DataFrame:
     return pd.DataFrame([
-        {"Version": "Sprint 6", "Research_Winner": "Kalman_StateSpace", "Production_Winner": "RandomWalk", "RMSE_Gain": "1.2%", "Confidence": 82.0, "Governance": "Approved"},
-        {"Version": "Sprint 7", "Research_Winner": "Kalman_StateSpace", "Production_Winner": "RandomWalk", "RMSE_Gain": "1.4%", "Confidence": 88.0, "Governance": "Approved"},
-        {"Version": "Sprint 8", "Research_Winner": "Kalman_StateSpace", "Production_Winner": "RandomWalk", "RMSE_Gain": "1.6%", "Confidence": 92.0, "Governance": "Approved"},
-        {"Version": "Sprint 9", "Research_Winner": "Kalman_StateSpace", "Production_Winner": "RandomWalk", "RMSE_Gain": "1.7%", "Confidence": 96.0, "Governance": "Approved"},
-        {"Version": "Edition v1.7 (Current)", "Research_Winner": current_research_winner, "Production_Winner": current_prod_winner, "RMSE_Gain": "1.7%", "Confidence": 98.9, "Governance": "Approved"},
+        {"Version": "Sprint 6", "Champion": "RandomWalk", "Research_Winner": "Kalman_StateSpace", "Deployment_Decision": "Retained", "Reason": "DM/SPA not significant"},
+        {"Version": "Sprint 7", "Champion": "RandomWalk", "Research_Winner": "Kalman_StateSpace", "Deployment_Decision": "Retained", "Reason": "No net economic gain"},
+        {"Version": "Sprint 8", "Champion": "RandomWalk", "Research_Winner": "Kalman_StateSpace", "Deployment_Decision": "Retained", "Reason": "Governance hurdle unmet"},
+        {"Version": "Sprint 9", "Champion": "RandomWalk", "Research_Winner": "Kalman_StateSpace", "Deployment_Decision": "Retained", "Reason": "Hansen SPA failure"},
+        {"Version": "v1.7 (Frozen Baseline)", "Champion": current_prod_winner, "Research_Winner": current_research_winner, "Deployment_Decision": "Retained", "Reason": "Insufficient statistical & economic edge"},
     ])
 
 def generate_institutional_research_memo(
@@ -119,7 +119,8 @@ def generate_institutional_research_memo(
         "",
         "RESEARCH CONFIDENCE & 7-LEVEL RESEARCH MATURITY SCALE",
         "  Research Confidence : 5/5 (Data PIT 5/5 | Reproducibility 5/5 | Stats 4/5 | Econ 3/5 | Ops 5/5)",
-        "  Research Quality    : 90-100 High Quality | 80-89 Strong | 70-79 Moderate | <70 Low (Separate from Deployment)",
+        "  Governance Taxonomy : Governance Confidence Score = Overall Readiness (0-100) | Scientific Validation Score (0-75) | Operational Readiness Score (0-25)",
+        "  Quality & Research  : Research Quality Tier = Methodological Band | Research Confidence = Confidence in Conclusions",
         "  Research Maturity   : [X] L1 Prototype -> [X] L2 Backtest -> [X] L3 Walk-Forward -> [X] L4 PIT",
         "                        -> [X] L5 Statistical Validation -> [X] L6 Governance -> [X] L7 Production Ready",
         "",

@@ -145,8 +145,8 @@ class GovernanceReporter:
             rows.append({
                 "Model": str(r["Model"]),
                 "Confidence_Score": score,
-                "Scientific_Score": sci_s,
-                "Operational_Score": ops_s,
+                "Scientific_Validation_Score": sci_s,
+                "Operational_Readiness_Score": ops_s,
                 "Research_Quality_Tier": classify_research_quality_tier(score),
                 "Inventory_Role": "Champion" if str(r["Model"]) == "RandomWalk" else "Challenger",
                 "Model_Lifecycle": lifecycle,
