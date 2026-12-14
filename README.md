@@ -1,6 +1,6 @@
 # Institutional AI Macro & Yield Forecasting Research Platform
 
-**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 38/38 Passing
+**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 39/39 Passing
 
 ## Executive Summary
 End-to-end institutional macro and yield research platform enforcing ALFRED point-in-time vintage rules (`release_date <= as_of_date`), fixed-income economic theory, 7-model walk-forward validation, Diebold-Mariano significance tests, risk-parity portfolio construction, permutation explainability, and model governance.
@@ -96,3 +96,6 @@ End-to-end institutional macro and yield research platform enforcing ALFRED poin
 ## Edition v1.6 Additions
 - **Portfolio Utility & Why This Research Matters:** Quantifies duration-positioning utility, regime-conditional value & breakeven RMSE hurdle alongside MSE `Bias^2 + Variance + Noise` decomposition and 95% bootstrap RMSE-gain CIs.
 - **Regulated Model Inventory & XAI Stability:** Adds Champion/Challenger roles, Quarterly review schedules, retirement triggers & First-Half vs. Second-Half feature importance stability.
+
+## Edition v1.7 Additions
+- **Scientific vs. Operational Governance Split:** Separates `Scientific_Score` (75 pts) from `Operational_Score` (25 pts) under `Governance Confidence Score`, adds `Winning_Model` to the Regime Scorecard, justifies the `>4.0%` breakeven RMSE hurdle & closes with `FINAL INVESTMENT COMMITTEE RECOMMENDATION`.

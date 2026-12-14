@@ -73,12 +73,16 @@ def build_regime_comparative_scorecard(
             if len(r_sub) >= 3 and r_sub.std(ddof=1) > 1e-8:
                 port_sharpe = round(float((r_sub.mean() * 252) / (r_sub.std(ddof=1) * np.sqrt(252))), 2)
 
+        cands = {"RandomWalk": _rmse_for("RandomWalk"), "Kalman_StateSpace": _rmse_for("Kalman_StateSpace"), "Bayesian_Ridge": _rmse_for("Bayesian_Ridge")}
+        valid_cands = {k: v for k, v in cands.items() if v is not None}
+        winner_reg = min(valid_cands, key=valid_cands.get) if valid_cands else "RandomWalk"
         row_dict = {
             "Macro_Regime": str(reg),
             "OOS_Obs": len(idx),
-            "RandomWalk_RMSE": _rmse_for("RandomWalk"),
-            "Kalman_RMSE": _rmse_for("Kalman_StateSpace"),
-            "Bayesian_Ridge_RMSE": _rmse_for("Bayesian_Ridge"),
+            "Winning_Model": winner_reg,
+            "RandomWalk_RMSE": cands["RandomWalk"],
+            "Kalman_RMSE": cands["Kalman_StateSpace"],
+            "Bayesian_Ridge_RMSE": cands["Bayesian_Ridge"],
             "Strategy_Sharpe": port_sharpe,
         }
         if macro_context is not None and not macro_context.empty:

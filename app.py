@@ -281,6 +281,6 @@ with t5:
     attr_memo = decompose_portfolio_attribution(rp_w, etf_rets, cost_bps=cost_bps) if 'rp_w' in locals() else None
     best_m_name = str(leaderboard.sort_values('RMSE').iloc[0]['Model'])
     gain_ci_tuple = bootstrap_rmse_gain_ci(y_future, oos_preds['RandomWalk']['y_pred'], oos_preds[best_m_name]['y_pred']) if ('RandomWalk' in oos_preds and best_m_name in oos_preds and not oos_preds[best_m_name].empty) else None
-    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_V1_6", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo, regime_scorecard_df=reg_sc_df if 'reg_sc_df' in locals() else None, rmse_gain_ci=gain_ci_tuple)
+    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_V1_7", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo, regime_scorecard_df=reg_sc_df if 'reg_sc_df' in locals() else None, rmse_gain_ci=gain_ci_tuple)
     st.download_button("Download Institutional Research Memo (.txt)", memo_txt, file_name=f"Research_Memo_{as_of_date}.txt")
     st.code(memo_txt, language="text")

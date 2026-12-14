@@ -34,7 +34,7 @@ class GovernanceScorer:
         self.weights = weights or DEFAULT_GOVERNANCE_WEIGHTS
         self.nominal_coverage = float(nominal_coverage)
 
-    def score_row(self, row: pd.Series, best_rmse: float, worst_rmse: float, leakage_passed: bool) -> float:
+    def score_components(self, row: pd.Series, best_rmse: float, worst_rmse: float, leakage_passed: bool) -> tuple[float, float, float]:
         w = self.weights
         pit_pts = w["pit_integrity"] if leakage_passed else 0.0
 
@@ -60,7 +60,13 @@ class GovernanceScorer:
         interp_pts = w["interpretability"] * (1.0 if m_name in INTERPRETABLE_MODELS else 0.75)
         ready_pts = w["portfolio_readiness"] if (leakage_passed and cov >= 0.75 and oos_n >= 30) else 0.3 * w["portfolio_readiness"]
 
-        return round(float(np.clip(pit_pts + cal_pts + acc_pts + sig_pts + stab_pts + interp_pts + ready_pts, 0.0, 100.0)), 1)
+        sci = round(float(np.clip(pit_pts + cal_pts + acc_pts + sig_pts + 0.5 * stab_pts, 0.0, 75.0)), 1)
+        ops = round(float(np.clip(0.5 * stab_pts + interp_pts + ready_pts, 0.0, 25.0)), 1)
+        tot = round(float(np.clip(sci + ops, 0.0, 100.0)), 1)
+        return sci, ops, tot
+
+    def score_row(self, row: pd.Series, best_rmse: float, worst_rmse: float, leakage_passed: bool) -> float:
+        return self.score_components(row, best_rmse, worst_rmse, leakage_passed)[2]
 
 class GovernanceDecisionEngine:
     """Applies Investment Committee promotion, lifecycle classification & retirement rules."""
@@ -134,11 +140,13 @@ class GovernanceReporter:
         worst_rmse = float(leaderboard_df["RMSE"].max()) if "RMSE" in leaderboard_df.columns and not leaderboard_df.empty else 1.0
         rows = []
         for _, r in leaderboard_df.iterrows():
-            score = scorer.score_row(r, best_rmse, worst_rmse, leakage_passed)
+            sci_s, ops_s, score = scorer.score_components(r, best_rmse, worst_rmse, leakage_passed)
             status, lifecycle, pros, cons, rec = engine.decide(r, leakage_passed)
             rows.append({
                 "Model": str(r["Model"]),
                 "Confidence_Score": score,
+                "Scientific_Score": sci_s,
+                "Operational_Score": ops_s,
                 "Research_Quality_Tier": classify_research_quality_tier(score),
                 "Inventory_Role": "Champion" if str(r["Model"]) == "RandomWalk" else "Challenger",
                 "Model_Lifecycle": lifecycle,
