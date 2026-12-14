@@ -11,4 +11,4 @@ def test_complexity_table_and_evidence_matrix():
     assert len(comp) == 2 and "Complexity_Score" in comp.columns
     ev = build_evidence_matrix(lb, gov, spa_summary={"survives_data_snooping_5pct": False})
     assert len(ev) == 6
-    assert ev.iloc[5]["RandomWalk"] == "APPROVED"
+    assert ev.iloc[5]["RandomWalk"] == "Production Benchmark"

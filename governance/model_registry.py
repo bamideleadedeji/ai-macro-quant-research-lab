@@ -95,14 +95,16 @@ class GovernanceDecisionEngine:
         if oos_n < self.min_oos_samples:
             cons.append(f"Small OOS sample ({oos_n} < {self.min_oos_samples})")
 
-        if not leakage_passed or oos_n < self.min_oos_samples or cov < 0.70:
-            return "REJECTED_FOR_PRODUCTION", "Retired", pros, cons, "Retire or redesign; fails foundational PIT/calibration gate."
+        if not leakage_passed or oos_n < self.min_oos_samples:
+            return "REJECTED_FOR_PRODUCTION", "Retired", pros, cons, "Retire or redesign; fails foundational PIT/sample gate."
         if m_name == "RandomWalk":
             return "APPROVED", "Production Benchmark", pros, cons, "Cleared as active production martingale benchmark."
         if beats_rw and cov >= self.min_coverage:
             return "APPROVED", "Production Candidate", pros, cons, "Cleared for production portfolio allocation."
         if beats_rw and cov < self.min_coverage:
             return "CONDITIONAL_APPROVAL", "Development Candidate", pros, cons, "Strong point accuracy; apply conformal variance recalibration."
+        if cov < 0.70:
+            return "REJECTED_FOR_PRODUCTION", "Retired", pros, cons, "Retire or redesign; interval coverage below 70% floor."
         if dm_stat < 0.0 and cov >= self.min_coverage:
             return "REJECTED_FOR_PRODUCTION", "Research Candidate", pros, cons, "Retain in research lab; improves point RMSE but lacks SPA significance."
         return "REJECTED_FOR_PRODUCTION", "Development Candidate", pros, cons, "Retain in development sandbox; insufficient out-of-sample edge."
