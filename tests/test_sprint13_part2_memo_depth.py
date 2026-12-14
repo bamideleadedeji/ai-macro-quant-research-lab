@@ -11,5 +11,5 @@ def test_memo_economic_significance_limitations_and_future_agenda():
     memo = generate_institutional_research_memo("EXP_001", "2026-12-13", lb, {}, gov)
     assert "STATISTICAL SIGNIFICANCE VS. ECONOMIC SIGNIFICANCE" in memo
     assert "Why Random Walk Wins" in memo
-    assert "6. INSTITUTIONAL LIMITATIONS" in memo
-    assert "7. FUTURE RESEARCH AGENDA" in memo
+    assert "6. RESEARCH RISK REGISTER & INSTITUTIONAL LIMITATIONS" in memo
+    assert "7. ACADEMIC BENCHMARK LITERATURE" in memo

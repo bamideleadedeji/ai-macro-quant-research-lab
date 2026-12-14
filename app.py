@@ -34,7 +34,7 @@ from portfolio.attribution import decompose_portfolio_attribution, compute_brins
 from portfolio.stress_testing import run_macro_stress_tests
 from explainability.feature_importance import compute_permutation_importance, compute_multi_horizon_importance
 from explainability.forecast_attribution import decompose_forecast_change, compute_forecast_explainability_timeline
-from governance.model_registry import evaluate_model_governance, select_research_and_production_winners
+from governance.model_registry import evaluate_model_governance, select_research_and_production_winners, build_model_complexity_table, build_evidence_matrix
 from validation.spa_reality_check import hansen_spa_test
 from validation.monitoring import evaluate_production_monitoring
 from experiments.experiment_logger import log_experiment_record, query_experiment_registry
@@ -255,6 +255,13 @@ with t5:
     g2.metric("Production Winner (Gov Cleared)", win_res["production_winner"])
     g3.metric("Hansen SPA Reality Check", f"p = {spa_res['spa_p_value']:.4f}", delta=f"Stat: {spa_res['spa_stat']:.2f}")
     st.dataframe(gov_df, use_container_width=True)
+    c_ev, c_cp = st.columns(2)
+    with c_ev:
+        st.markdown("#### Multi-Criteria IC Evidence Matrix")
+        st.dataframe(build_evidence_matrix(leaderboard, gov_df, spa_summary=spa_res), use_container_width=True)
+    with c_cp:
+        st.markdown("#### Operational Complexity & Latency Trade-Offs")
+        st.dataframe(build_model_complexity_table(leaderboard), use_container_width=True)
     st.markdown("#### Live Production Model Monitoring (Coverage Drift, CRPS Drift, Forecast Bias & PSI)")
     mon_df = evaluate_production_monitoring(y_future, oos_preds, recent_window=20)
     if not mon_df.empty:
@@ -262,6 +269,6 @@ with t5:
     p_sum_memo = p_sum if 'p_sum' in locals() else {"strategy": {}, "benchmark_60_40": {}}
     ds_sha = mkt_ds['metadata']['checksum_sha256'] if 'mkt_ds' in locals() else 'N/A'
     attr_memo = decompose_portfolio_attribution(rp_w, etf_rets, cost_bps=cost_bps) if 'rp_w' in locals() else None
-    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_V1_1", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo, regime_scorecard_df=reg_sc_df if 'reg_sc_df' in locals() else None)
+    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_V1_3", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo, regime_scorecard_df=reg_sc_df if 'reg_sc_df' in locals() else None)
     st.download_button("Download Institutional Research Memo (.txt)", memo_txt, file_name=f"Research_Memo_{as_of_date}.txt")
     st.code(memo_txt, language="text")

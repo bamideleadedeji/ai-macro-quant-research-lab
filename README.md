@@ -1,6 +1,6 @@
 # Institutional AI Macro & Yield Forecasting Research Platform
 
-**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 31/31 Passing
+**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 33/33 Passing
 
 ## Executive Summary
 End-to-end institutional macro and yield research platform enforcing ALFRED point-in-time vintage rules (`release_date <= as_of_date`), fixed-income economic theory, 7-model walk-forward validation, Diebold-Mariano significance tests, risk-parity portfolio construction, permutation explainability, and model governance.
@@ -76,3 +76,7 @@ End-to-end institutional macro and yield research platform enforcing ALFRED poin
 ## Edition v1.2 Additions
 - **Forecast Change Attribution & Timeline:** Step-over-step decomposition of why today's yield forecast changed across macro drivers.
 - **Searchable Experiment Registry & Whitepaper:** Interactive experiment archive (`experiments/experiment_logger.py`), historical crisis case studies (2020 COVID & 2022 Fed inflation shock), `B=1000` bootstrap CIs & SSRN-style whitepaper (`research/WHITEPAPER_INSTITUTIONAL_MACRO_LAB.md`).
+
+## Edition v1.3 Additions
+- **15-Second Institutional Scorecard & Evidence Matrix:** Executive IC brief, binary multi-criteria decision matrix & operational complexity trade-off table.
+- **Research Maturity & Risk Register:** 7-level maturity scale (`L1 Prototype -> L7 Production Ready`), Why Kalman Wins RMSE vs. Random Walk Production rationale, Research Risk Register & Academic Benchmark Literature.
