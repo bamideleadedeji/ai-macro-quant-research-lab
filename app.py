@@ -159,7 +159,7 @@ with t2:
     dma_fc, dma_weights_df = run_recursive_dynamic_model_averaging(y_future, oos_preds, forgetting_alpha=0.95)
     if not dma_fc.empty and "RandomWalk" in oos_preds and not oos_preds["RandomWalk"].empty:
         from validation.calibration import evaluate_interval_calibration
-        from validation.statistical_tests import diebold_mariano_test
+        from validation.diebold_mariano import diebold_mariano_test
         oos_preds["Recursive_DMA"] = dma_fc
         dma_cal = evaluate_interval_calibration(y_future, dma_fc)
         al_dma = pd.DataFrame({"y": y_future, "rw": oos_preds["RandomWalk"]["y_pred"], "dma": dma_fc["y_pred"]}).dropna()
