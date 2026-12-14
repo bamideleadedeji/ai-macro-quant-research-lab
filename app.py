@@ -32,7 +32,7 @@ from portfolio.risk_budget import apply_risk_parity_vol_target
 from portfolio.transaction_costs import run_net_of_cost_backtest
 from portfolio.attribution import decompose_portfolio_attribution, compute_brinson_attribution
 from portfolio.stress_testing import run_macro_stress_tests
-from explainability.feature_importance import compute_permutation_importance, compute_multi_horizon_importance
+from explainability.feature_importance import compute_permutation_importance, compute_multi_horizon_importance, evaluate_feature_importance_stability
 from explainability.forecast_attribution import decompose_forecast_change, compute_forecast_explainability_timeline
 from governance.model_registry import evaluate_model_governance, select_research_and_production_winners, build_model_complexity_table, build_evidence_matrix
 from validation.spa_reality_check import hansen_spa_test
@@ -243,6 +243,10 @@ with t4:
     st.markdown("#### Feature Importance Across Forecasting Horizons (1d, 5d, 21d, 63d)")
     mh_df = compute_multi_horizon_importance(lambda: RidgeMacroForecaster(target_level_col="dgs10_level"), X_full, panel["DGS10"], horizons=[1, 5, 21, 63], n_repeats=3)
     st.dataframe(mh_df, use_container_width=True)
+    st.markdown("#### Feature Importance Stability (First-Half vs. Second-Half Rank Drift)")
+    stab_xai_df = evaluate_feature_importance_stability(lambda: RidgeMacroForecaster(target_level_col="dgs10_level"), X_full, panel["DGS10"].shift(-horizon), n_repeats=3)
+    if not stab_xai_df.empty:
+        st.dataframe(stab_xai_df, use_container_width=True)
     st.markdown("#### Why Today's Yield Forecast Changed (Step-Over-Step Macro Attribution & 30-Day Timeline)")
     attr_change_df = decompose_forecast_change(ridge_m, X_full)
     if not attr_change_df.empty:
@@ -274,6 +278,8 @@ with t5:
     p_sum_memo = p_sum if 'p_sum' in locals() else {"strategy": {}, "benchmark_60_40": {}}
     ds_sha = mkt_ds['metadata']['checksum_sha256'] if 'mkt_ds' in locals() else 'N/A'
     attr_memo = decompose_portfolio_attribution(rp_w, etf_rets, cost_bps=cost_bps) if 'rp_w' in locals() else None
-    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_V1_5", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo, regime_scorecard_df=reg_sc_df if 'reg_sc_df' in locals() else None)
+    best_m_name = str(leaderboard.sort_values('RMSE').iloc[0]['Model'])
+    gain_ci_tuple = bootstrap_rmse_gain_ci(y_future, oos_preds['RandomWalk']['y_pred'], oos_preds[best_m_name]['y_pred']) if ('RandomWalk' in oos_preds and best_m_name in oos_preds and not oos_preds[best_m_name].empty) else None
+    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_V1_6", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo, regime_scorecard_df=reg_sc_df if 'reg_sc_df' in locals() else None, rmse_gain_ci=gain_ci_tuple)
     st.download_button("Download Institutional Research Memo (.txt)", memo_txt, file_name=f"Research_Memo_{as_of_date}.txt")
     st.code(memo_txt, language="text")

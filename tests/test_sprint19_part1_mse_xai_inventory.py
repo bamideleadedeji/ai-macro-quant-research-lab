@@ -19,7 +19,7 @@ def test_mse_decomposition_rmse_ci_xai_stability_and_inventory():
     assert lo <= gain <= hi
 
     X = pd.DataFrame({"dgs10_level": y, "ns_slope": rng.normal(0.2, 0.05, 100)}, index=idx)
-    stab = evaluate_feature_importance_stability(lambda: RidgeMacroForecaster("dgs10_level"), X, y.shift(-1), n_repeats=2)
+    stab = evaluate_feature_importance_stability(lambda: RidgeMacroForecaster(target_level_col="dgs10_level"), X, y.shift(-1), n_repeats=2)
     assert len(stab) == 2 and "Importance_Drift" in stab.columns
 
     lb = pd.DataFrame([{"Model": "RandomWalk", "OOS_Samples": 60, "RMSE": 0.14, "Coverage_90pct": 0.90, "DM_Stat_vs_RW": 0.0, "DM_p_value": 1.0, "Beats_RW_5pct": False}])

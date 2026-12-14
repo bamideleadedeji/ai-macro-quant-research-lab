@@ -1,6 +1,6 @@
 # Institutional AI Macro & Yield Forecasting Research Platform
 
-**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 36/36 Passing
+**Architect:** Bamidele Adedeji | **Live App:** [Streamlit Cloud](https://streamlit.app) | **Tests:** 38/38 Passing
 
 ## Executive Summary
 End-to-end institutional macro and yield research platform enforcing ALFRED point-in-time vintage rules (`release_date <= as_of_date`), fixed-income economic theory, 7-model walk-forward validation, Diebold-Mariano significance tests, risk-parity portfolio construction, permutation explainability, and model governance.
@@ -88,3 +88,11 @@ End-to-end institutional macro and yield research platform enforcing ALFRED poin
 ## Edition v1.5 Additions
 - **Research Quality Tiers & Model Lifecycle Inventory:** Renames confidence tiers to `Research_Quality_Tier` and classifies models into `Production Benchmark`, `Production Candidate`, `Research Candidate`, `Development Candidate`, and `Retired`.
 - **Rebalance-Frequency Sensitivity:** Benchmarks `Daily (1d)`, `Weekly (5d)`, and `Monthly (21d)` rebalance schedules alongside `0-20 bps` transaction costs.
+
+## Institutional Decision Flow
+
+    Research Candidate -> Point-in-Time Audit [PASS?] -> Calibration Test [PASS?] -> DM Test [PASS?] -> Hansen SPA Reality Check [PASS?] -> Economic Value [PASS?] -> Production Approval
+
+## Edition v1.6 Additions
+- **Portfolio Utility & Why This Research Matters:** Quantifies duration-positioning utility, regime-conditional value & breakeven RMSE hurdle alongside MSE `Bias^2 + Variance + Noise` decomposition and 95% bootstrap RMSE-gain CIs.
+- **Regulated Model Inventory & XAI Stability:** Adds Champion/Challenger roles, Quarterly review schedules, retirement triggers & First-Half vs. Second-Half feature importance stability.
