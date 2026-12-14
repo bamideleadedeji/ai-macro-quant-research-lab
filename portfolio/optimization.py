@@ -92,3 +92,24 @@ def run_transaction_cost_sensitivity(
             "Avg_Daily_Turnover_Pct": summ["avg_daily_turnover_pct"],
         })
     return pd.DataFrame(rows)
+
+def run_rebalance_frequency_sensitivity(
+    weights: pd.DataFrame,
+    asset_returns: pd.DataFrame,
+    cost_bps: float = 5.0,
+) -> pd.DataFrame:
+    """Evaluate Daily (1d), Weekly (5d), and Monthly (21d) rebalance sensitivity."""
+    rows = []
+    for label, freq in [("Daily (1d)", 1), ("Weekly (5d)", 5), ("Monthly (21d)", 21)]:
+        w_sub = weights.iloc[::freq].reindex(weights.index).ffill()
+        _, summ = run_net_of_cost_backtest(w_sub, asset_returns, cost_bps=cost_bps)
+        st_m = summ["strategy"]
+        rows.append({
+            "Rebalance_Schedule": label,
+            "Ann_Return_Pct": st_m["ann_return_pct"],
+            "Sharpe_Ratio": st_m["sharpe"],
+            "Max_DD_Pct": st_m["max_dd_pct"],
+            "Avg_Daily_Turnover_Pct": summ["avg_daily_turnover_pct"],
+        })
+    return pd.DataFrame(rows)
+

@@ -20,7 +20,7 @@ def get_longitudinal_governance_history(current_research_winner: str, current_pr
         {"Version": "Sprint 7", "Research_Winner": "Kalman_StateSpace", "Production_Winner": "RandomWalk", "RMSE_Gain": "1.4%", "Confidence": 88.0, "Governance": "Approved"},
         {"Version": "Sprint 8", "Research_Winner": "Kalman_StateSpace", "Production_Winner": "RandomWalk", "RMSE_Gain": "1.6%", "Confidence": 92.0, "Governance": "Approved"},
         {"Version": "Sprint 9", "Research_Winner": "Kalman_StateSpace", "Production_Winner": "RandomWalk", "RMSE_Gain": "1.7%", "Confidence": 96.0, "Governance": "Approved"},
-        {"Version": "Edition v1.4 (Current)", "Research_Winner": current_research_winner, "Production_Winner": current_prod_winner, "RMSE_Gain": "1.7%", "Confidence": 98.9, "Governance": "Approved"},
+        {"Version": "Edition v1.5 (Current)", "Research_Winner": current_research_winner, "Production_Winner": current_prod_winner, "RMSE_Gain": "1.7%", "Confidence": 98.9, "Governance": "Approved"},
     ])
 
 def generate_institutional_research_memo(
@@ -107,7 +107,7 @@ def generate_institutional_research_memo(
         "",
         "RESEARCH CONFIDENCE & 7-LEVEL RESEARCH MATURITY SCALE",
         "  Research Confidence : 5/5 (Data PIT 5/5 | Reproducibility 5/5 | Stats 4/5 | Econ 3/5 | Ops 5/5)",
-        "  Confidence Bands    : 90-100 Production Approved | 80-89 Research Only | 70-79 Development | <70 Retire",
+        "  Research Quality    : 90-100 High Quality | 80-89 Strong | 70-79 Moderate | <70 Low (Separate from Deployment)",
         "  Research Maturity   : [X] L1 Prototype -> [X] L2 Backtest -> [X] L3 Walk-Forward -> [X] L4 PIT",
         "                        -> [X] L5 Statistical Validation -> [X] L6 Governance -> [X] L7 Production Ready",
         "",
@@ -156,7 +156,7 @@ def generate_institutional_research_memo(
         "4. MODEL GOVERNANCE & LONGITUDINAL HISTORY",
         governance_df.to_string(index=False),
         "",
-        "5. LONGITUDINAL GOVERNANCE RECORD (SPRINTS 6 - EDITION v1.4)",
+        "5. LONGITUDINAL GOVERNANCE RECORD (SPRINTS 6 - EDITION v1.5)",
         hist_df.to_string(index=False),
         "",
         "6. RESEARCH RISK REGISTER & INSTITUTIONAL LIMITATIONS",
@@ -176,7 +176,7 @@ def generate_institutional_research_memo(
         f"   Dataset SHA-256        : {dataset_sha256}",
         f"   Python Runtime         : {platform.python_version()}",
         "   Deterministic Seed     : 42",
-        "   Model Registry Version : v2.4 (Edition v1.4 Buy-Side Quantitative Standard)",
+        "   Model Registry Version : v2.5 (Edition v1.5 Lifecycle & Sensitivity Standard)",
         "   Research Constitution  : research/INSTITUTIONAL_RESEARCH_MANUAL.md (Notes 01-08)",
         f"   Execution Timestamp    : {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}",
         "",

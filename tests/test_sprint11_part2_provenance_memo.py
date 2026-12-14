@@ -10,6 +10,6 @@ def test_key_takeaways_longitudinal_history_and_provenance():
     gov = evaluate_model_governance(lb, leakage_passed=True)
     memo = generate_institutional_research_memo("EXP_001", "2026-12-13", lb, {}, gov, dataset_sha256="abc123sha256")
     assert "KEY TAKEAWAYS" in memo
-    assert "LONGITUDINAL GOVERNANCE RECORD (SPRINTS 6 - EDITION v1.4)" in memo
+    assert "LONGITUDINAL GOVERNANCE RECORD (SPRINTS 6 - EDITION v1.5)" in memo
     assert "EXPERIMENT PROVENANCE & REPRODUCIBILITY METADATA" in memo
     assert "abc123sha256" in memo

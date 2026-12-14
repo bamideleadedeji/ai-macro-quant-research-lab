@@ -4,14 +4,14 @@ from governance.model_registry import classify_confidence_tier, evaluate_model_g
 from validation.regime_evaluation import build_regime_comparative_scorecard
 
 def test_confidence_tiers_and_regime_macro_context():
-    assert classify_confidence_tier(95.0) == "90-100: Production Approved"
-    assert classify_confidence_tier(84.0) == "80-89: Research Only"
-    assert classify_confidence_tier(74.0) == "70-79: Development"
-    assert classify_confidence_tier(60.0) == "Below 70: Retire / Redesign"
+    assert classify_confidence_tier(95.0) == "90-100: High Research Quality"
+    assert classify_confidence_tier(84.0) == "80-89: Strong Research Quality"
+    assert classify_confidence_tier(74.0) == "70-79: Moderate Research Quality"
+    assert classify_confidence_tier(60.0) == "Below 70: Low Research Quality"
 
     lb = pd.DataFrame([{"Model": "RandomWalk", "OOS_Samples": 60, "RMSE": 0.14, "Coverage_90pct": 0.90, "DM_Stat_vs_RW": 0.0, "DM_p_value": 1.0, "Beats_RW_5pct": False}])
     gov = evaluate_model_governance(lb, leakage_passed=True)
-    assert "Confidence_Tier" in gov.columns
+    assert "Research_Quality_Tier" in gov.columns
 
     idx = pd.date_range("2025-01-01", periods=20, freq="B")
     y_true = pd.Series(4.10, index=idx)

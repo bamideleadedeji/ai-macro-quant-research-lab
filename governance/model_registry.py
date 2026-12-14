@@ -3,7 +3,7 @@ Governance Module: Modular 7-Pillar Scoring, Decision Engine & Auditable Registr
 ===================================================================================
 Separates governance responsibilities cleanly into:
   1. `GovernanceScorer`         -> Computes deterministic 0-100 pillar scores
-  2. `GovernanceDecisionEngine` -> Applies promotion, conditional approval & retirement rules
+  2. `GovernanceDecisionEngine` -> Applies promotion, lifecycle stage & retirement rules
   3. `GovernanceReporter`       -> Formats IC rationales and persists immutable JSON registries
 """
 import json
@@ -63,16 +63,17 @@ class GovernanceScorer:
         return round(float(np.clip(pit_pts + cal_pts + acc_pts + sig_pts + stab_pts + interp_pts + ready_pts, 0.0, 100.0)), 1)
 
 class GovernanceDecisionEngine:
-    """Applies Investment Committee promotion and conditional-approval decision rules."""
+    """Applies Investment Committee promotion, lifecycle classification & retirement rules."""
 
     def __init__(self, min_oos_samples: int = 30, min_coverage: float = 0.75):
         self.min_oos_samples = int(min_oos_samples)
         self.min_coverage = float(min_coverage)
 
-    def decide(self, row: pd.Series, leakage_passed: bool) -> tuple[str, list[str], list[str], str]:
+    def decide(self, row: pd.Series, leakage_passed: bool) -> tuple[str, str, list[str], list[str], str]:
         m_name = str(row["Model"])
         oos_n = int(row.get("OOS_Samples", 0))
         cov = float(row.get("Coverage_90pct", 0.0))
+        dm_stat = float(row.get("DM_Stat_vs_RW", 0.0))
         dm_p = float(row.get("DM_p_value", 1.0))
         beats_rw = bool(row.get("Beats_RW_5pct", False))
 
@@ -94,22 +95,28 @@ class GovernanceDecisionEngine:
         if oos_n < self.min_oos_samples:
             cons.append(f"Small OOS sample ({oos_n} < {self.min_oos_samples})")
 
-        if not leakage_passed or oos_n < self.min_oos_samples:
-            return "REJECTED_FOR_PRODUCTION", pros, cons, "Fix data provenance or expand OOS sample window."
-        if (m_name == "RandomWalk" or beats_rw) and cov >= self.min_coverage:
-            return "APPROVED", pros, cons, "Cleared for production portfolio allocation."
+        if not leakage_passed or oos_n < self.min_oos_samples or cov < 0.70:
+            return "REJECTED_FOR_PRODUCTION", "Retired", pros, cons, "Retire or redesign; fails foundational PIT/calibration gate."
+        if m_name == "RandomWalk":
+            return "APPROVED", "Production Benchmark", pros, cons, "Cleared as active production martingale benchmark."
+        if beats_rw and cov >= self.min_coverage:
+            return "APPROVED", "Production Candidate", pros, cons, "Cleared for production portfolio allocation."
         if beats_rw and cov < self.min_coverage:
-            return "CONDITIONAL_APPROVAL", pros, cons, "Strong point accuracy; apply conformal variance recalibration before live sizing."
-        return "REJECTED_FOR_PRODUCTION", pros, cons, "Retain in research sandbox; insufficient out-of-sample edge over benchmark."
+            return "CONDITIONAL_APPROVAL", "Development Candidate", pros, cons, "Strong point accuracy; apply conformal variance recalibration."
+        if dm_stat < 0.0 and cov >= self.min_coverage:
+            return "REJECTED_FOR_PRODUCTION", "Research Candidate", pros, cons, "Retain in research lab; improves point RMSE but lacks SPA significance."
+        return "REJECTED_FOR_PRODUCTION", "Development Candidate", pros, cons, "Retain in development sandbox; insufficient out-of-sample edge."
 
-def classify_confidence_tier(score: float) -> str:
+def classify_research_quality_tier(score: float) -> str:
     if score >= 90.0:
-        return "90-100: Production Approved"
+        return "90-100: High Research Quality"
     if score >= 80.0:
-        return "80-89: Research Only"
+        return "80-89: Strong Research Quality"
     if score >= 70.0:
-        return "70-79: Development"
-    return "Below 70: Retire / Redesign"
+        return "70-79: Moderate Research Quality"
+    return "Below 70: Low Research Quality"
+
+classify_confidence_tier = classify_research_quality_tier
 
 class GovernanceReporter:
     """Generates tabular IC governance reports and persists immutable JSON registries."""
@@ -126,11 +133,12 @@ class GovernanceReporter:
         rows = []
         for _, r in leaderboard_df.iterrows():
             score = scorer.score_row(r, best_rmse, worst_rmse, leakage_passed)
-            status, pros, cons, rec = engine.decide(r, leakage_passed)
+            status, lifecycle, pros, cons, rec = engine.decide(r, leakage_passed)
             rows.append({
                 "Model": str(r["Model"]),
                 "Confidence_Score": score,
-                "Confidence_Tier": classify_confidence_tier(score),
+                "Research_Quality_Tier": classify_research_quality_tier(score),
+                "Model_Lifecycle": lifecycle,
                 "Governance_Status": status,
                 "Pros": "; ".join(pros) if pros else "None",
                 "Cons": "; ".join(cons) if cons else "None",
@@ -186,7 +194,6 @@ MODEL_COMPLEXITY_SPECS = {
 }
 
 def build_model_complexity_table(leaderboard_df: pd.DataFrame) -> pd.DataFrame:
-    """Compare statistical RMSE against operational complexity, parameter count & deployment risk."""
     rows = []
     for _, r in leaderboard_df.iterrows():
         m = str(r["Model"])
@@ -206,7 +213,6 @@ def build_evidence_matrix(
     governance_df: pd.DataFrame,
     spa_summary: dict | None = None,
 ) -> pd.DataFrame:
-    """Construct multi-criteria IC Evidence Matrix comparing Production vs. Research Winners."""
     winners = select_research_and_production_winners(leaderboard_df, governance_df)
     rw_name = winners["production_winner"]
     res_name = winners["research_winner"]
@@ -230,6 +236,5 @@ def build_evidence_matrix(
         {"Evidence_Criterion": "3. 90% Interval Calibration", rw_name: _mark(float(r_prod.get("Coverage_90pct", 0)) >= 0.75),     res_name: _mark(float(r_res.get("Coverage_90pct", 0)) >= 0.75)},
         {"Evidence_Criterion": "4. Pairwise DM Edge (p<0.05)",rw_name: "BENCHMARK",                                              res_name: _mark(bool(r_res.get("Beats_RW_5pct", False)))},
         {"Evidence_Criterion": "5. Hansen SPA Data-Snooping", rw_name: "BENCHMARK",                                              res_name: _mark(bool(spa.get("survives_data_snooping_5pct", False)))},
-        {"Evidence_Criterion": "6. Governance IC Approval",   rw_name: "APPROVED",                                               res_name: "RESEARCH_ONLY" if res_name != rw_name else "APPROVED"},
+        {"Evidence_Criterion": "6. Lifecycle Stage",          rw_name: "Production Benchmark",                                   res_name: "Research Candidate" if res_name != rw_name else "Production Benchmark"},
     ])
-
