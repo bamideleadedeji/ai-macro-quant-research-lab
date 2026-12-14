@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+from validation.calibration import bootstrap_rmse_gain_ci
 
 from data.ingestion.fred_client import fetch_fred_series
 from data.ingestion.market_repository import get_market_dataset
