@@ -182,7 +182,8 @@ with t2:
         st.dataframe(pd.DataFrame(diag_rows), use_container_width=True)
 
     st.markdown("#### Regime-by-Regime Comparative Scorecard (RandomWalk vs. Kalman vs. Bayesian Ridge & Sharpe)")
-    reg_sc_df = build_regime_comparative_scorecard(y_future, oos_preds, regimes_df["macro_regime"])
+    macro_ctx = pd.concat([panel[["DGS10"]], tp_df[["acm_term_premium"]], fisher_df[["fisher_real_yield_10y"]], regimes_df[["recession_prob_12m"]]], axis=1)
+    reg_sc_df = build_regime_comparative_scorecard(y_future, oos_preds, regimes_df["macro_regime"], macro_context=macro_ctx)
     if not reg_sc_df.empty:
         st.dataframe(reg_sc_df, use_container_width=True)
 
@@ -269,6 +270,6 @@ with t5:
     p_sum_memo = p_sum if 'p_sum' in locals() else {"strategy": {}, "benchmark_60_40": {}}
     ds_sha = mkt_ds['metadata']['checksum_sha256'] if 'mkt_ds' in locals() else 'N/A'
     attr_memo = decompose_portfolio_attribution(rp_w, etf_rets, cost_bps=cost_bps) if 'rp_w' in locals() else None
-    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_V1_3", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo, regime_scorecard_df=reg_sc_df if 'reg_sc_df' in locals() else None)
+    memo_txt = generate_institutional_research_memo("EXP_001_DGS10_PIT_V1_4", as_of_date, leaderboard, p_sum_memo, gov_df, spa_summary=spa_res, dataset_sha256=ds_sha, attribution_df=attr_memo, regime_scorecard_df=reg_sc_df if 'reg_sc_df' in locals() else None)
     st.download_button("Download Institutional Research Memo (.txt)", memo_txt, file_name=f"Research_Memo_{as_of_date}.txt")
     st.code(memo_txt, language="text")
